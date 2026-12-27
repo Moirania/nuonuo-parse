@@ -264,7 +264,7 @@ fun AuthorWordsDialog(
         ) {
             Text("关于我", style = MiuixTheme.textStyles.subtitle)
             HighlightedText(
-                text = "我叫 Moirania，今年 16 岁，高二。现在休学在家，身体和精神状态都不太好，有易性症，也有抑郁症，难受的时候也有过轻生的念头，做过伤害自己的事。提这些不是想让你同情我，只是觉得应该老实告诉你：屏幕对面做这个软件的人，就是一个状态不太好的普通高中生。",
+                text = "我叫刘雨欣，今年 16 岁，高二。现在休学在家，身体和精神状态都不太好，有易性症，也有抑郁症，难受的时候也有过轻生的念头，做过伤害自己的事。提这些不是想让你同情我，只是觉得应该老实告诉你：屏幕对面做这个软件的人，就是一个状态不太好的普通高中生。",
                 keywords = listOf("16 岁", "休学在家", "易性症", "抑郁症"),
             )
             HighlightedText(
@@ -504,7 +504,7 @@ fun DonationDialog(
                 contentScale = ContentScale.Fit,
             )
             HighlightedText(
-                text = "嗨，我是糯糯的作者 Moirania。做这个软件的时候我还在休学，状态时好时坏，但糯糯会一直免费开源，不会搞会员，也不会把任何功能锁起来收费。",
+                text = "嗨，我是糯糯的作者刘雨欣。做这个软件的时候我还在休学，状态时好时坏，但糯糯会一直免费开源，不会搞会员，也不会把任何功能锁起来收费。",
                 keywords = listOf("一直免费开源", "不会搞会员"),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
