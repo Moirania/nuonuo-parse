@@ -1,10 +1,15 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 // 发布签名从环境变量读取，未配置时 release 构建为未签名包（便于开源仓库不带私钥）。
 val releaseKeystore: String? = System.getenv("NUONUO_KEYSTORE")?.takeIf { it.isNotBlank() }
+
+// Chaquopy 构建 Python 3.13 扩展时需要本机的 Python 3.13；可用 CHAQUOPY_BUILD_PYTHON 指定路径，
+// 未指定时由 Chaquopy 自行在 PATH 中查找 python3.13。
+val buildPythonPath: String? = System.getenv("CHAQUOPY_BUILD_PYTHON")?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "io.github.moirania.nuonuoparse"
@@ -14,12 +19,18 @@ android {
         }
     }
 
+    ndkVersion = "28.2.13676358"
+
     defaultConfig {
         applicationId = "io.github.moirania.nuonuoparse"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+        ndk {
+            // yt-dlp 引擎（Chaquopy）只打包 arm64-v8a，绝大多数 Android 手机都是这个架构
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     compileOptions {
@@ -64,6 +75,17 @@ android {
     }
 }
 
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        buildPythonPath?.let { buildPython(it) }
+        pip {
+            install("yt-dlp==2026.12.12")
+            install("yt-dlp-ejs==0.9.0")
+        }
+    }
+}
+
 dependencies {
     implementation(project(":engine"))
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -73,6 +95,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.animation:animation")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc06")

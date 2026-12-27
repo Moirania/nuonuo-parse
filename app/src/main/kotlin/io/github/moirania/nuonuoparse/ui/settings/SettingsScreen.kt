@@ -5,42 +5,93 @@
  */
 package io.github.moirania.nuonuoparse.ui.settings
 
+import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yunx.app.data.prefs.SettingsRepository
 import io.github.moirania.nuonuoparse.BuildConfig
 import io.github.moirania.nuonuoparse.ui.components.formatSpeed
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
 import io.github.moirania.nuonuoparse.ui.dialogs.AboutDialog
+import io.github.moirania.nuonuoparse.ui.dialogs.AuthorWordsDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.DonationDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.HelpDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.LicensesDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.QqGroupDialog
+import io.github.moirania.nuonuoparse.ui.login.AccountLoginManager
+import io.github.moirania.nuonuoparse.ui.login.LoginPlatform
+import io.github.moirania.nuonuoparse.ui.theme.PRESET_CUSTOM
+import io.github.moirania.nuonuoparse.ui.theme.ThemePresets
+import io.github.moirania.nuonuoparse.ui.theme.ThemeStyleOptions
+import io.github.moirania.nuonuoparse.ui.theme.isValidFontFile
+import io.github.moirania.nuonuoparse.ui.theme.themePresetById
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.ContactsBook
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Community
 import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Feedback1
@@ -52,14 +103,26 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.File
 
 @Composable
 fun SettingsScreen(
     darkMode: Int,
     onDarkModeChange: (Int) -> Unit,
+    themePreset: String,
+    customThemeColor: Int,
+    customThemeStyle: String,
+    themeImagePath: String?,
+    customFontPath: String?,
+    customFontName: String?,
+    onAppearanceChange: (preset: String, color: Int, style: String, imagePath: String?) -> Unit,
+    onFontChange: (path: String?, name: String?) -> Unit,
     onShowAntiResale: () -> Unit,
+    onOpenLogin: (LoginPlatform) -> Unit,
+    loginRevision: Int,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settings = remember { SettingsRepository(context) }
     val scrollBehavior = MiuixScrollBehavior()
 
@@ -78,12 +141,23 @@ fun SettingsScreen(
     val retryCount = remember(revision) { settings.downloadRetryCount }
     val speedLimit = remember(revision) { settings.downloadSpeedLimit }
 
+    var loginStatus by remember { mutableStateOf<Map<LoginPlatform, String?>?>(null) }
+    LaunchedEffect(loginRevision) {
+        loginStatus = withContext(Dispatchers.IO) {
+            LoginPlatform.entries.associateWith { platform ->
+                runCatching { AccountLoginManager.nickname(platform) }.getOrNull()
+            }
+        }
+    }
+
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showFontDialog by remember { mutableStateOf(false) }
     var showConcurrencyDialog by remember { mutableStateOf(false) }
     var showThreadsDialog by remember { mutableStateOf(false) }
     var showRetryDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    var showAuthorWords by remember { mutableStateOf(false) }
     var showQq by remember { mutableStateOf(false) }
     var showDonation by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -94,6 +168,8 @@ fun SettingsScreen(
         2 -> "深色"
         else -> "跟随系统"
     }
+    val presetLabel = if (themePreset == PRESET_CUSTOM) "自定义主题" else themePresetById(themePreset).name
+    val fontLabel = customFontName?.takeIf { it.isNotBlank() } ?: "Sarasa Mono SC（默认）"
     val speedLimitLabel = if (speedLimit <= 0L) "不限速" else formatSpeed(speedLimit)
 
     Column(
@@ -130,6 +206,54 @@ fun SettingsScreen(
                         startAction = { SettingIcon(MiuixIcons.Symbol.DisplayBrightness) },
                         onClick = { showThemeDialog = true },
                     )
+                    ArrowPreference(
+                        title = "主题配色",
+                        summary = "$presetLabel · 多种预设，也可以自定义或从图片取色",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Theme) },
+                        onClick = { showThemeDialog = true },
+                    )
+                    ArrowPreference(
+                        title = "自定义字体",
+                        summary = fontLabel,
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Notes) },
+                        onClick = { showFontDialog = true },
+                    )
+                }
+            }
+
+            // ---------- 账号与登录 ----------
+            item { SmallTitle(text = "账号与登录") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    LoginPlatform.entries.forEach { platform ->
+                        val status = loginStatus
+                        val nickname = status?.get(platform)
+                        val summary = when {
+                            status == null -> "正在检查登录状态…"
+                            nickname == null -> "未登录 · 点一下登录账号"
+                            nickname.isBlank() -> "已登录 · 点一下重新登录"
+                            else -> "已登录 · $nickname"
+                        }
+                        ArrowPreference(
+                            title = platform.label,
+                            summary = summary,
+                            startAction = {
+                                Image(
+                                    painter = painterResource(platform.logoRes),
+                                    contentDescription = platform.label,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                )
+                            },
+                            onClick = { onOpenLogin(platform) },
+                        )
+                    }
                 }
             }
 
@@ -239,6 +363,11 @@ fun SettingsScreen(
                         title = "通知栏显示下载速度",
                         summary = "完整通知会显示进度条和实时速度；关闭后只提示正在下载",
                     )
+                    ArrowPreference(
+                        title = "保存位置",
+                        summary = "/storage/emulated/0/Download/糯糯/",
+                        onClick = { },
+                    )
                 }
             }
 
@@ -258,20 +387,26 @@ fun SettingsScreen(
                         onClick = { showHelp = true },
                     )
                     ArrowPreference(
+                        title = "作者的话",
+                        summary = "一个 16 岁休学高中生想对你说的话",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.ContactsBook) },
+                        onClick = { showAuthorWords = true },
+                    )
+                    ArrowPreference(
                         title = "QQ 交流群",
-                        summary = "扫码加入，一起催更和交流用法",
+                        summary = "群 1：${io.github.moirania.nuonuoparse.ui.dialogs.AuthorContacts.GROUP1} · 群 2：${io.github.moirania.nuonuoparse.ui.dialogs.AuthorContacts.GROUP2}",
                         startAction = { SettingIcon(MiuixIcons.Symbol.Community) },
                         onClick = { showQq = true },
                     )
                     ArrowPreference(
                         title = "请作者喝杯奶茶",
-                        summary = "打赏完全自愿，不影响任何功能",
+                        summary = "完全自愿，不打赏也不影响任何功能",
                         startAction = { SettingIcon(MiuixIcons.Symbol.Gift) },
                         onClick = { showDonation = true },
                     )
                     ArrowPreference(
                         title = "开源许可",
-                        summary = "YunX · link-downloader · Miuix · Sarasa",
+                        summary = "YunX · link-downloader · yt-dlp · Miuix · Sarasa",
                         startAction = { SettingIcon(MiuixIcons.Symbol.Book) },
                         onClick = { showLicenses = true },
                     )
@@ -298,24 +433,30 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
     }
 
     // ---------- 弹窗 ----------
-    ChoiceDialog(
+    ThemeDialog(
         show = showThemeDialog,
-        title = "深色模式",
-        options = listOf(
-            "跟随系统" to "跟随系统的深浅色设置自动切换",
-            "浅色" to "始终使用香蕉牛奶浅色主题",
-            "深色" to "始终使用深色主题，夜里不刺眼",
-        ),
-        selectedIndex = darkMode,
-        onSelect = { onDarkModeChange(it) },
+        darkMode = darkMode,
+        onDarkModeChange = onDarkModeChange,
+        themePreset = themePreset,
+        customThemeColor = customThemeColor,
+        customThemeStyle = customThemeStyle,
+        themeImagePath = themeImagePath,
+        onAppearanceChange = onAppearanceChange,
         onDismiss = { showThemeDialog = false },
+    )
+    FontDialog(
+        show = showFontDialog,
+        customFontPath = customFontPath,
+        customFontName = customFontName,
+        onFontChange = onFontChange,
+        onDismiss = { showFontDialog = false },
     )
     ChoiceDialog(
         show = showConcurrencyDialog,
@@ -373,6 +514,7 @@ fun SettingsScreen(
     )
 
     HelpDialog(show = showHelp, onDismiss = { showHelp = false })
+    AuthorWordsDialog(show = showAuthorWords, onDismiss = { showAuthorWords = false })
     QqGroupDialog(show = showQq, onDismiss = { showQq = false })
     DonationDialog(show = showDonation, onDismiss = { showDonation = false })
     LicensesDialog(show = showLicenses, onDismiss = { showLicenses = false })
@@ -387,6 +529,450 @@ private fun SettingIcon(icon: top.yukonga.miuix.kmp.symbol.VariableSymbol) {
         modifier = Modifier.size(22.dp),
         tint = MiuixTheme.colorScheme.primary,
     )
+}
+
+/* ------------------------------------------------------------------ */
+/* 主题弹窗：预设 + 自定义颜色 + 图片取色                              */
+/* ------------------------------------------------------------------ */
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThemeDialog(
+    show: Boolean,
+    darkMode: Int,
+    onDarkModeChange: (Int) -> Unit,
+    themePreset: String,
+    customThemeColor: Int,
+    customThemeStyle: String,
+    themeImagePath: String?,
+    onAppearanceChange: (preset: String, color: Int, style: String, imagePath: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var toastText by remember { mutableStateOf<String?>(null) }
+
+    val hsv = remember(customThemeColor) {
+        FloatArray(3).also { AndroidColor.colorToHSV(customThemeColor, it) }
+    }
+    var hue by remember(customThemeColor) { mutableFloatStateOf(hsv[0]) }
+    val currentColor = Color.hsv(hue.coerceIn(0f, 360f), 0.62f, 0.94f)
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(context.filesDir, "theme").apply { mkdirs() }
+                    val dest = File(dir, "theme_image_${System.currentTimeMillis()}.jpg")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("无法读取图片")
+                    val bitmap = BitmapFactory.decodeFile(dest.absolutePath) ?: error("图片解码失败")
+                    val color = extractThemeColor(bitmap)
+                    dest.absolutePath to color
+                }
+            }
+            result.fold(
+                onSuccess = { (path, color) ->
+                    onAppearanceChange(PRESET_CUSTOM, color, customThemeStyle, path)
+                    val newHsv = FloatArray(3).also { AndroidColor.colorToHSV(color, it) }
+                    hue = newHsv[0]
+                    toastText = "已经从图片里取色，主题已切换为自定义"
+                },
+                onFailure = { toastText = "图片读取失败：${it.message ?: "请换一张图片试试"}" },
+            )
+        }
+    }
+
+    OverlayDialog(
+        show = show,
+        title = "主题与外观",
+        summary = "挑一个喜欢的颜色，或者导入一张图片自动取色",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 480.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("深浅模式", style = MiuixTheme.textStyles.subtitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("跟随系统", "浅色", "深色").forEachIndexed { index, label ->
+                    val selected = darkMode == index
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (selected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable { onDarkModeChange(index) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = if (selected) MiuixTheme.colorScheme.onPrimary
+                            else MiuixTheme.colorScheme.onSurfaceSecondary,
+                        )
+                    }
+                }
+            }
+
+            Text("主题预设", style = MiuixTheme.textStyles.subtitle)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ThemePresets.forEach { preset ->
+                    val selected = themePreset == preset.id
+                    Column(
+                        modifier = Modifier
+                            .width(72.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.dividerLine,
+                                shape = RoundedCornerShape(14.dp),
+                            )
+                            .clickable {
+                                onAppearanceChange(preset.id, customThemeColor, customThemeStyle, null)
+                            }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(preset.seedColor),
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = preset.name,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = if (selected) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.onSurfaceSecondary,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+
+            Text("自定义主题", style = MiuixTheme.textStyles.subtitle)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(currentColor)
+                        .border(1.dp, MiuixTheme.colorScheme.dividerLine, CircleShape),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "拖动色相滑块调整主题色",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    )
+                    Slider(
+                        value = hue,
+                        onValueChange = { value ->
+                            hue = value
+                            onAppearanceChange(PRESET_CUSTOM, currentColor.toArgb(), customThemeStyle, themeImagePath)
+                        },
+                        valueRange = 0f..360f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ThemeStyleOptions.forEach { (style, label) ->
+                    val selected = themePreset == PRESET_CUSTOM && customThemeStyle == style.name
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable {
+                                onAppearanceChange(PRESET_CUSTOM, currentColor.toArgb(), style.name, themeImagePath)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = if (selected) MiuixTheme.colorScheme.onPrimary
+                            else MiuixTheme.colorScheme.onSurfaceSecondary,
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(
+                    text = "导入主题图片",
+                    onClick = { runCatching { imagePicker.launch("image/*") } },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (themeImagePath != null) {
+                    TextButton(
+                        text = "移除图片",
+                        onClick = {
+                            runCatching { File(themeImagePath).delete() }
+                            onAppearanceChange(PRESET_CUSTOM, currentColor.toArgb(), customThemeStyle, null)
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
+            if (themeImagePath != null) {
+                val preview = remember(themeImagePath) {
+                    runCatching { BitmapFactory.decodeFile(themeImagePath)?.asImageBitmap() }.getOrNull()
+                }
+                if (preview != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            bitmap = preview,
+                            contentDescription = "主题图片",
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "当前主题颜色取自这张图片",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        )
+                    }
+                }
+            }
+            if (toastText != null) {
+                Text(
+                    text = toastText.orEmpty(),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("完成", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
+}
+
+/** 从图片里挑一个适合当主题色的颜色：按色相分桶，取饱和度和亮度权重最高的那一桶。 */
+private fun extractThemeColor(bitmap: android.graphics.Bitmap): Int {
+    val size = 48
+    val scaled = android.graphics.Bitmap.createScaledBitmap(bitmap, size, size, true)
+    val pixels = IntArray(size * size)
+    scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+    if (scaled !== bitmap) scaled.recycle()
+
+    val binWeight = FloatArray(36)
+    val binR = FloatArray(36)
+    val binG = FloatArray(36)
+    val binB = FloatArray(36)
+    val hsv = FloatArray(3)
+    var fallbackWeight = 0f
+    var fallbackR = 0f
+    var fallbackG = 0f
+    var fallbackB = 0f
+
+    for (pixel in pixels) {
+        val alpha = AndroidColor.alpha(pixel)
+        if (alpha < 128) continue
+        AndroidColor.colorToHSV(pixel, hsv)
+        val h = hsv[0]
+        val s = hsv[1]
+        val v = hsv[2]
+        if (v < 0.12f) continue
+        // 接近白色 / 灰色的像素不参与主题色，避免整张图取出来是浅灰
+        if (s < 0.12f || v < 0.18f) continue
+        val weight = s * (0.4f + 0.6f * v)
+        val bin = ((h / 10f).toInt()).coerceIn(0, 35)
+        binWeight[bin] += weight
+        binR[bin] += AndroidColor.red(pixel) * weight
+        binG[bin] += AndroidColor.green(pixel) * weight
+        binB[bin] += AndroidColor.blue(pixel) * weight
+        fallbackWeight += weight
+        fallbackR += AndroidColor.red(pixel) * weight
+        fallbackG += AndroidColor.green(pixel) * weight
+        fallbackB += AndroidColor.blue(pixel) * weight
+    }
+
+    var bestBin = -1
+    var bestWeight = 0f
+    for (i in binWeight.indices) {
+        if (binWeight[i] > bestWeight) {
+            bestWeight = binWeight[i]
+            bestBin = i
+        }
+    }
+
+    val r: Float
+    val g: Float
+    val b: Float
+    if (bestBin >= 0 && bestWeight > 0f) {
+        r = binR[bestBin] / bestWeight
+        g = binG[bestBin] / bestWeight
+        b = binB[bestBin] / bestWeight
+    } else if (fallbackWeight > 0f) {
+        r = fallbackR / fallbackWeight
+        g = fallbackG / fallbackWeight
+        b = fallbackB / fallbackWeight
+    } else {
+        return 0xFFF2B705.toInt()
+    }
+
+    val picked = AndroidColor.rgb(r.toInt().coerceIn(0, 255), g.toInt().coerceIn(0, 255), b.toInt().coerceIn(0, 255))
+    AndroidColor.colorToHSV(picked, hsv)
+    // 保证取出来的颜色足够鲜明，生成的主题不会发灰
+    val s = hsv[1].coerceIn(0.55f, 0.85f)
+    val v = hsv[2].coerceIn(0.62f, 0.95f)
+    return Color.hsv(hsv[0], s, v).toArgb()
+}
+
+/* ------------------------------------------------------------------ */
+/* 字体弹窗：导入 ttf / otf 替换全局字体                                */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun FontDialog(
+    show: Boolean,
+    customFontPath: String?,
+    customFontName: String?,
+    onFontChange: (path: String?, name: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+
+    val fontPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val displayName = queryDisplayName(context, uri) ?: "自定义字体"
+                    val dir = File(context.filesDir, "fonts").apply { mkdirs() }
+                    val temp = File(dir, "importing_font.tmp")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        temp.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("无法读取字体文件")
+                    if (!isValidFontFile(temp)) {
+                        temp.delete()
+                        error("这不是可用的字体文件，请选择 .ttf 或 .otf 字体")
+                    }
+                    val dest = File(dir, "custom_font.ttf")
+                    if (dest.exists()) dest.delete()
+                    if (!temp.renameTo(dest)) {
+                        temp.copyTo(dest, overwrite = true)
+                        temp.delete()
+                    }
+                    dest.absolutePath to displayName
+                }
+            }
+            result.fold(
+                onSuccess = { (path, name) ->
+                    onFontChange(path, name)
+                    message = "已应用字体：$name"
+                },
+                onFailure = { message = it.message ?: "字体导入失败" },
+            )
+        }
+    }
+
+    OverlayDialog(
+        show = show,
+        title = "自定义字体",
+        summary = "导入 ttf / otf 字体文件，替换整个软件的默认字体",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "当前字体：${customFontName?.takeIf { it.isNotBlank() } ?: "Sarasa Mono SC（默认）"}",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "糯糯默认使用更纱黑体 Sarasa Mono SC。你可以从手机里选一个 .ttf 或 .otf 字体文件，应用会把它复制到私有目录并立即全局生效。字体只在本机使用，不会上传。",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            )
+            if (message != null) {
+                Text(
+                    text = message.orEmpty(),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
+            Button(
+                onClick = {
+                    message = null
+                    runCatching { fontPicker.launch(arrayOf("*/*")) }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("选择字体文件", style = MiuixTheme.textStyles.button)
+            }
+            if (!customFontPath.isNullOrBlank()) {
+                TextButton(
+                    text = "恢复默认字体",
+                    onClick = {
+                        runCatching { File(customFontPath).delete() }
+                        onFontChange(null, null)
+                        message = "已恢复默认字体"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+            TextButton(
+                text = "关闭",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
+}
+
+private fun queryDisplayName(context: android.content.Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
 }
 
 @Composable

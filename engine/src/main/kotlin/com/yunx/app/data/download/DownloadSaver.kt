@@ -31,6 +31,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import com.yunx.app.R
 import com.yunx.app.util.AppStrings
+import com.yunx.app.util.StorageDirs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -277,21 +278,12 @@ object DownloadSaver {
         //   「在相册里打开」会一进去就退回（用户报的闪退就是这条链路的末端表现）。
         //   forceDownloadsCollection 例外：成对文件必须同目录（见 savePair）。
         val mime = mimeOf(fileName)
-        val collection = when {
-            forceDownloadsCollection -> MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            mime.startsWith("image/") -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-            mime.startsWith("video/") -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            mime.startsWith("audio/") -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        }
-        val baseDir = when {
-            forceDownloadsCollection -> Environment.DIRECTORY_DOWNLOADS
-            mime.startsWith("image/") -> Environment.DIRECTORY_PICTURES
-            mime.startsWith("video/") -> Environment.DIRECTORY_MOVIES
-            mime.startsWith("audio/") -> Environment.DIRECTORY_MUSIC
-            else -> Environment.DIRECTORY_DOWNLOADS
-        }
-        val relativePath = if (subDir.isBlank()) baseDir else "$baseDir/$subDir"
+        // 糯糯：所有下载文件统一落到 /storage/emulated/0/Download/糯糯 下（含图片/视频/音频），
+        // 方便用户在系统文件管理器的「下载」里一次找齐；不再按 MIME 分散到 Pictures/Movies/Music。
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val baseDir = Environment.DIRECTORY_DOWNLOADS
+        val appDir = "$baseDir/${StorageDirs.APP_FOLDER_NAME}"
+        val relativePath = if (subDir.isBlank()) appDir else "$appDir/$subDir"
         for (candidate in nameCandidates(fileName)) {
             try {
                 if (mediaStoreNameExists(resolver, collection, candidate, relativePath)) continue
@@ -323,7 +315,7 @@ object DownloadSaver {
 
     /** 传统文件路径目标（Android 9-）：createNewFile 原子占位，占用失败则换候选名 */
     private fun legacyDestination(fileName: String, subDir: String): DownloadDestination? = runCatching {
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).canonicalFile
+        val dir = StorageDirs.ensureDefaultDir().canonicalFile
         val destDir = (if (subDir.isBlank()) dir else File(dir, subDir)).canonicalFile
         if (destDir != dir && !DownloadPathPolicy.isContained(dir, destDir)) {
             throw SecurityException(AppStrings.get(R.string.ed_path_out_of_bounds))

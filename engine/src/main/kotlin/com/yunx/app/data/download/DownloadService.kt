@@ -34,6 +34,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import com.yunx.app.R
 import com.yunx.app.util.AppStrings
 import kotlinx.coroutines.CoroutineScope
@@ -86,11 +87,14 @@ class DownloadService : Service() {
     private fun startAsForeground(title: String, progress: Int, speed: String, showSpeed: Boolean) {
         ensureChannel(this)
         val notification = buildNotification(title, progress, speed, showSpeed)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        // 某些 ROM 在后台限制前台服务或未授予通知权限时会抛异常：保活失败不应让下载任务直接失败
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        }.onFailure { Log.w("YunX-DL", "startForeground failed: ${it.message}") }
     }
 
     private fun buildNotification(title: String, progress: Int, speed: String, showSpeed: Boolean): Notification {
@@ -377,11 +381,14 @@ class DownloadService : Service() {
                 .putExtra(EXTRA_PROGRESS, progress)
                 .putExtra(EXTRA_SPEED, speed)
                 .putExtra(EXTRA_SHOW_SPEED, showSpeed)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            // 前台服务只是保活手段，拉起失败（后台限制 / ROM 差异）不能影响真正的下载协程
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            }.onFailure { Log.w("YunX-DL", "start DownloadService failed: ${it.message}") }
         }
 
         /** 全部任务结束：停止前台服务（stopService 无后台启动限制，安全） */

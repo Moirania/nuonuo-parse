@@ -5,7 +5,17 @@
  */
 package io.github.moirania.nuonuoparse.ui.parse
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.state.ToggleableState
@@ -47,14 +59,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yunx.app.data.db.HistoryEntity
+import com.yunx.app.data.download.DownloadManagerHolder
+import com.yunx.app.data.network.ShareLinkParser
 import com.yunx.app.data.network.SharePlatform
 import com.yunx.app.data.network.model.ShareFile
 import com.yunx.app.data.network.video.VideoMedia
+import com.yunx.app.data.network.video.VideoLinkParser
 import com.yunx.app.data.network.video.VideoMediaKind
 import com.yunx.app.data.network.video.VideoPlatform
 import com.yunx.app.ui.viewmodel.ResolveUiState
 import com.yunx.app.ui.viewmodel.ResolveViewModel
 import io.github.moirania.nuonuoparse.R
+import io.github.moirania.nuonuoparse.ui.components.formatDuration
 import io.github.moirania.nuonuoparse.ui.components.formatRelativeTime
 import io.github.moirania.nuonuoparse.ui.components.formatSize
 import io.github.moirania.nuonuoparse.ui.components.historyLogo
@@ -62,6 +78,7 @@ import io.github.moirania.nuonuoparse.ui.components.historyPlatformLabel
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
 import io.github.moirania.nuonuoparse.ui.components.sharePlatformLogo
 import io.github.moirania.nuonuoparse.ui.components.videoPlatformLogo
+import io.github.moirania.nuonuoparse.util.ClipboardLink
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -84,34 +101,67 @@ import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Paste
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ParseScreen(
     viewModel: ResolveViewModel,
+    ytDlpController: YtDlpController,
     inputText: String,
     onInputTextChange: (String) -> Unit,
     sharedText: String?,
     onSharedTextConsumed: () -> Unit,
+    clipboardLink: ClipboardLink?,
+    onClipboardPaste: (ClipboardLink) -> Unit,
+    onClipboardDismiss: () -> Unit,
     history: List<HistoryEntity>,
     onDeleteHistory: (HistoryEntity) -> Unit,
     onClearHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
 ) {
     val state = viewModel.uiState
+    val genericState = ytDlpController.state
     val keyboard = LocalSoftwareKeyboardController.current
     var lastTitle by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
+
+    fun isYunxSupported(text: String): Boolean {
+        if (ShareLinkParser.parse(text) != null) return true
+        if (runCatching { VideoLinkParser.parse(text) }.getOrNull() != null) return true
+        return Regex("""https?://(?:www\.)?github\.com/[^\s]+""", RegexOption.IGNORE_CASE)
+            .containsMatchIn(text)
+    }
+
+    fun startResolve(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty()) {
+            inputError = "先把链接粘贴进来哦"
+            return
+        }
+        inputError = null
+        keyboard?.hide()
+        // 先清掉上一次的通用解析结果，避免遮住新的解析状态
+        ytDlpController.reset()
+        if (isYunxSupported(text)) {
+            viewModel.startVideoResolve(text, null)
+        } else {
+            ytDlpController.resolve(text)
+        }
+    }
 
     // 从系统分享面板进来：填入输入框并立刻解析
     LaunchedEffect(sharedText) {
         val text = sharedText?.trim().orEmpty()
         if (text.isNotEmpty()) {
             onInputTextChange(text)
-            viewModel.startVideoResolve(text, null)
+            startResolve(text)
             onSharedTextConsumed()
         }
     }
@@ -138,17 +188,21 @@ fun ParseScreen(
         } else {
             inputError = null
             keyboard?.hide()
-            viewModel.startVideoResolve(text, null)
+            ytDlpController.reset()
+            if (isYunxSupported(text)) {
+                viewModel.startVideoResolve(text, null)
+            } else {
+                ytDlpController.resolve(text)
+            }
         }
     }
 
-    BackHandler(enabled = state !is ResolveUiState.Idle) {
-        if (state is ResolveUiState.Detail && viewModel.multiSelectMode) {
-            viewModel.exitMultiSelect()
-        } else if (state is ResolveUiState.Detail) {
-            viewModel.navigateBack()
-        } else {
-            viewModel.backToInput()
+    BackHandler(enabled = genericState !is GenericState.Idle || state !is ResolveUiState.Idle) {
+        when {
+            genericState !is GenericState.Idle -> ytDlpController.reset()
+            state is ResolveUiState.Detail && viewModel.multiSelectMode -> viewModel.exitMultiSelect()
+            state is ResolveUiState.Detail -> viewModel.navigateBack()
+            else -> viewModel.backToInput()
         }
     }
 
@@ -157,47 +211,108 @@ fun ParseScreen(
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface),
     ) {
-        when (state) {
-            ResolveUiState.Idle -> InputContent(
-                inputText = inputText,
-                onInputTextChange = {
-                    if (inputError != null) inputError = null
-                    onInputTextChange(it)
+        if (genericState !is GenericState.Idle) {
+            AnimatedContent(
+                targetState = genericState,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 10 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutVertically(tween(200)) { -it / 12 })
                 },
-                inputError = inputError,
-                onSubmit = { submit(inputText) },
-                history = history,
-                onHistoryClick = { entry ->
-                    onInputTextChange(entry.link)
-                    submit(entry.link)
+                label = "genericState",
+            ) { generic ->
+                when (generic) {
+                    is GenericState.Loading -> GenericLoadingContent(
+                        url = generic.url,
+                        onBack = { ytDlpController.reset() },
+                    )
+
+                    is GenericState.Error -> GenericErrorContent(
+                        message = generic.message,
+                        onRetry = { ytDlpController.retry() },
+                        onBack = { ytDlpController.reset() },
+                    )
+
+                    is GenericState.Video -> GenericVideoContent(
+                        info = generic.info,
+                        onDownload = { onOpenDownloads() },
+                        onBack = { ytDlpController.reset() },
+                    )
+
+                    is GenericState.Playlist -> GenericPlaylistContent(
+                        info = generic.info,
+                        onOpenEntry = { url -> ytDlpController.resolve(url) },
+                        onBack = { ytDlpController.reset() },
+                    )
+
+                    GenericState.Idle -> Unit
+                }
+            }
+        } else {
+            AnimatedContent(
+                targetState = state,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 12 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutVertically(tween(200)) { -it / 16 })
                 },
-                onDeleteHistory = onDeleteHistory,
-                onClearHistory = onClearHistory,
-            )
+                label = "parseState",
+            ) { current ->
+                when (current) {
+                    ResolveUiState.Idle -> InputContent(
+                        inputText = inputText,
+                        onInputTextChange = {
+                            if (inputError != null) inputError = null
+                            onInputTextChange(it)
+                        },
+                        inputError = inputError,
+                        onSubmit = { submit(inputText) },
+                        clipboardLink = clipboardLink,
+                        onClipboardPaste = { link ->
+                            inputError = null
+                            onClipboardPaste(link)
+                        },
+                        onClipboardDismiss = onClipboardDismiss,
+                        history = history,
+                        onHistoryClick = { entry ->
+                            onInputTextChange(entry.link)
+                            submit(entry.link)
+                        },
+                        onDeleteHistory = onDeleteHistory,
+                        onClearHistory = onClearHistory,
+                    )
 
-            ResolveUiState.Loading -> LoadingContent(
-                title = lastTitle,
-                onBack = { viewModel.backToInput() },
-            )
+                    ResolveUiState.Loading -> LoadingContent(
+                        title = lastTitle,
+                        onBack = { viewModel.backToInput() },
+                    )
 
-            is ResolveUiState.Error -> ErrorContent(
-                message = state.message,
-                onRetry = {
-                    val text = inputText.trim()
-                    if (text.isNotEmpty()) viewModel.startVideoResolve(text, null)
-                },
-                onBack = { viewModel.backToInput() },
-            )
+                    is ResolveUiState.Error -> ErrorContent(
+                        message = current.message,
+                        onRetry = {
+                            val text = inputText.trim()
+                            if (text.isNotEmpty()) {
+                                if (isYunxSupported(text)) viewModel.startVideoResolve(text, null)
+                                else ytDlpController.resolve(text)
+                            }
+                        },
+                        onTryGeneric = if (inputText.isNotBlank()) {
+                            { ytDlpController.resolve(inputText.trim()) }
+                        } else {
+                            null
+                        },
+                        onBack = { viewModel.backToInput() },
+                    )
 
-            is ResolveUiState.Detail -> DetailContent(
-                viewModel = viewModel,
-                state = state,
-            )
+                    is ResolveUiState.Detail -> DetailContent(
+                        viewModel = viewModel,
+                        state = current,
+                    )
 
-            is ResolveUiState.Video -> VideoContent(
-                viewModel = viewModel,
-                state = state,
-            )
+                    is ResolveUiState.Video -> VideoContent(
+                        viewModel = viewModel,
+                        state = current,
+                    )
+                }
+            }
         }
     }
 
@@ -216,6 +331,9 @@ private fun InputContent(
     onInputTextChange: (String) -> Unit,
     inputError: String?,
     onSubmit: () -> Unit,
+    clipboardLink: ClipboardLink?,
+    onClipboardPaste: (ClipboardLink) -> Unit,
+    onClipboardDismiss: () -> Unit,
     history: List<HistoryEntity>,
     onHistoryClick: (HistoryEntity) -> Unit,
     onDeleteHistory: (HistoryEntity) -> Unit,
@@ -241,11 +359,74 @@ private fun InputContent(
         }
 
         item {
+            AnimatedVisibility(
+                visible = clipboardLink != null,
+                enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { -it / 2 },
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 2 },
+            ) {
+                val link = clipboardLink
+                if (link != null) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp)
+                            .animateContentSize(),
+                        insideMargin = PaddingValues(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Link),
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "剪贴板里发现链接",
+                                    style = MiuixTheme.textStyles.subtitle,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "${link.platformLabel} · ${link.url}",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextButton(
+                                text = "忽略",
+                                onClick = onClipboardDismiss,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                            Button(
+                                onClick = { onClipboardPaste(link) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                            ) {
+                                Text("粘贴", style = MiuixTheme.textStyles.button)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 12.dp)
+                    .animateContentSize(),
                 insideMargin = PaddingValues(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -302,9 +483,13 @@ private fun InputContent(
                         }
                     },
                 )
-                if (inputError != null) {
+                AnimatedVisibility(
+                    visible = inputError != null,
+                    enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it / 2 },
+                    exit = fadeOut(tween(120)),
+                ) {
                     Text(
-                        text = inputError,
+                        text = inputError.orEmpty(),
                         modifier = Modifier.padding(start = 8.dp, top = 6.dp),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.error,
@@ -384,6 +569,29 @@ private fun InputContent(
                         )
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "更多网站（yt-dlp 通用引擎）",
+                    style = MiuixTheme.textStyles.subtitle,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("YouTube", "X", "TikTok", "Instagram", "等上千个网站").forEach { label ->
+                        TextBadge(label)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "下载的文件统一保存在 /storage/emulated/0/Download/糯糯/ 文件夹里。",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
 
@@ -491,6 +699,22 @@ private fun PlatformBadge(
     }
 }
 
+@Composable
+private fun TextBadge(label: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+        )
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* 加载 / 错误                                                         */
 /* ------------------------------------------------------------------ */
@@ -535,6 +759,7 @@ private fun ErrorContent(
     message: String,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onTryGeneric: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -586,6 +811,15 @@ private fun ErrorContent(
                     ) {
                         Text("重试", style = MiuixTheme.textStyles.button)
                     }
+                }
+                if (onTryGeneric != null) {
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(
+                        text = "用通用引擎（yt-dlp）再试一次",
+                        onClick = onTryGeneric,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
                 }
             }
         }
@@ -1198,4 +1432,489 @@ private fun BatchProgressDialog(viewModel: ResolveViewModel) {
             )
         }
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* 通用引擎（yt-dlp）结果页                                            */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun GenericLoadingContent(
+    url: String,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = "通用解析中",
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronBackward),
+                        contentDescription = "返回",
+                    )
+                }
+            },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "糯糯正在用通用引擎解析…",
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = url,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GenericErrorContent(
+    message: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = "通用解析失败",
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronBackward),
+                        contentDescription = "返回",
+                    )
+                }
+            },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(18.dp),
+            ) {
+                Text(
+                    text = "这个链接通用引擎也没解析出来",
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = message.ifBlank { "请检查链接是否完整，或者稍后再试。" },
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TextButton(
+                        text = "返回",
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text("重试", style = MiuixTheme.textStyles.button)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenericVideoContent(
+    info: YtDlpInfo,
+    onDownload: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = MiuixScrollBehavior()
+    var busyUrl by remember { mutableStateOf<String?>(null) }
+
+    val combined = info.formats
+        .filter { it.hasVideo && it.hasAudio }
+        .sortedWith(compareByDescending<YtDlpFormat> { it.height }.thenByDescending { it.filesize })
+    val audioOnly = info.formats
+        .filter { !it.hasVideo && it.hasAudio }
+        .sortedByDescending { it.filesize }
+    // 引擎的合轨器只处理 mp4 视频轨 + m4a 音轨，所以只保留可合并的 mp4 视频轨
+    val bestAudio = audioOnly.firstOrNull { it.ext == "m4a" || it.ext == "mp4" }
+    val videoOnly = if (bestAudio == null) {
+        emptyList()
+    } else {
+        info.formats
+            .filter { it.hasVideo && !it.hasAudio && it.ext == "mp4" }
+            .sortedWith(
+                compareByDescending<YtDlpFormat> { it.height }
+                    .thenByDescending { !it.protocol.startsWith("m3u8") }
+                    .thenByDescending { it.filesize },
+            )
+            .distinctBy { it.height }
+    }
+
+    fun startDownload(fmt: YtDlpFormat, audio: YtDlpFormat?) {
+        if (busyUrl != null) return
+        busyUrl = fmt.url
+        scope.launch {
+            val ext = fmt.ext.ifBlank { if (fmt.hasVideo) "mp4" else "m4a" }
+            val fileName = sanitizeFileName(info.title.ifBlank { "nuonuo_${System.currentTimeMillis()}" }) + "." + ext
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    DownloadManagerHolder.get(context).enqueue(
+                        url = fmt.url,
+                        fileName = fileName,
+                        headers = fmt.httpHeaders,
+                        size = if (fmt.filesize > 0) fmt.filesize else -1L,
+                        platform = "ytdlp",
+                        mergeAudioUrl = audio?.url ?: "",
+                        mergeAudioHeaders = audio?.httpHeaders ?: emptyMap(),
+                    )
+                }
+            }
+            busyUrl = null
+            if (result.isSuccess) {
+                onDownload()
+            } else {
+                Toast.makeText(
+                    context,
+                    "加入下载失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = info.site.ifBlank { "通用解析" },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronBackward),
+                        contentDescription = "返回",
+                    )
+                }
+            },
+            scrollBehavior = scrollBehavior,
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp)
+                        .animateContentSize(),
+                    insideMargin = PaddingValues(14.dp),
+                ) {
+                    Text(
+                        text = info.site.ifBlank { "通用引擎" } + if (info.uploader.isNotBlank()) " · ${info.uploader}" else "",
+                        style = MiuixTheme.textStyles.subtitle,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = info.title.ifBlank { "未命名作品" },
+                        style = MiuixTheme.textStyles.title4,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    val meta = buildList {
+                        if (info.duration > 0) add(formatDuration(info.duration * 1000L))
+                        if (info.formats.isNotEmpty()) add("${info.formats.size} 个可选格式")
+                    }
+                    if (meta.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = meta.joinToString(" · "),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+
+            if (combined.isNotEmpty()) {
+                item { SmallTitle(text = "视频（自带音轨）") }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        combined.take(14).forEach { fmt ->
+                            FormatRow(
+                                fmt = fmt,
+                                summarySuffix = "视频 + 音轨",
+                                busy = busyUrl == fmt.url,
+                                onClick = { startDownload(fmt, null) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (videoOnly.isNotEmpty()) {
+                item { SmallTitle(text = "视频（需要合并音轨）") }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        videoOnly.take(14).forEach { fmt ->
+                            val mergeable = fmt.ext == "mp4" && bestAudio != null
+                            val suffix = if (mergeable) {
+                                "视频轨，将自动合并最佳音轨（${bestAudio!!.ext}）"
+                            } else {
+                                "视频轨，无音轨或暂不支持自动合并"
+                            }
+                            FormatRow(
+                                fmt = fmt,
+                                summarySuffix = suffix,
+                                busy = busyUrl == fmt.url,
+                                enabled = mergeable,
+                                onClick = { if (mergeable) startDownload(fmt, bestAudio) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (audioOnly.isNotEmpty()) {
+                item { SmallTitle(text = "音频") }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        audioOnly.take(10).forEach { fmt ->
+                            FormatRow(
+                                fmt = fmt,
+                                summarySuffix = "音频",
+                                busy = busyUrl == fmt.url,
+                                onClick = { startDownload(fmt, null) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (info.formats.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        insideMargin = PaddingValues(20.dp),
+                    ) {
+                        Text(
+                            text = "这个链接没有解析到可直接下载的格式。",
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = "通用引擎由 yt-dlp 提供，支持 YouTube、X、TikTok、Instagram 等上千个网站；下载的文件会保存在 Download/糯糯/ 里。",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormatRow(
+    fmt: YtDlpFormat,
+    summarySuffix: String,
+    busy: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    val title = buildString {
+        when {
+            fmt.height > 0 -> append("${fmt.height}p")
+            fmt.formatNote.isNotBlank() -> append(fmt.formatNote)
+            fmt.hasVideo -> append("视频")
+            else -> append("音频")
+        }
+        if (fmt.fps > 30.5) append(" ${fmt.fps.toInt()}fps")
+        if (fmt.ext.isNotBlank()) append(" · ${fmt.ext.uppercase()}")
+    }
+    val summary = buildString {
+        append(summarySuffix)
+        if (fmt.filesize > 0) append(" · ").append(formatSize(fmt.filesize))
+        if (fmt.formatId.isNotBlank()) append(" · ").append(fmt.formatId)
+    }
+    ArrowPreference(
+        title = if (busy) "正在加入下载…" else title,
+        summary = summary,
+        enabled = enabled && !busy,
+        startAction = {
+            Icon(
+                imageVector = rememberSymbolIcon(
+                    if (fmt.hasVideo) MiuixIcons.Symbol.Download else MiuixIcons.Symbol.File,
+                ),
+                contentDescription = null,
+                tint = if (enabled) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        },
+        endActions = {
+            IconButton(
+                onClick = onClick,
+                enabled = enabled && !busy,
+                minWidth = 36.dp,
+                minHeight = 36.dp,
+            ) {
+                Icon(
+                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Download),
+                    contentDescription = "下载",
+                    modifier = Modifier.size(20.dp),
+                    tint = if (enabled) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun GenericPlaylistContent(
+    info: YtDlpInfo,
+    onOpenEntry: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = info.title.ifBlank { "列表" },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronBackward),
+                        contentDescription = "返回",
+                    )
+                }
+            },
+            scrollBehavior = scrollBehavior,
+        )
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(bottom = 20.dp),
+        ) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                    insideMargin = PaddingValues(14.dp),
+                ) {
+                    Text(
+                        text = info.site.ifBlank { "列表" },
+                        style = MiuixTheme.textStyles.subtitle,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = info.title.ifBlank { "未命名列表" },
+                        style = MiuixTheme.textStyles.title4,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "共 ${info.entries.size} 个条目，点一个继续解析。",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            item { SmallTitle(text = "列表内容") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                ) {
+                    info.entries.forEach { entry ->
+                        ArrowPreference(
+                            title = entry.title.ifBlank { "未命名条目" },
+                            summary = buildString {
+                                if (entry.uploader.isNotBlank()) append(entry.uploader).append(" · ")
+                                if (entry.duration > 0) append(formatDuration(entry.duration * 1000L)).append(" · ")
+                                append(entry.url)
+                            },
+                            startAction = {
+                                Icon(
+                                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Link),
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = { onOpenEntry(entry.url) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun sanitizeFileName(name: String): String {
+    val cleaned = name.replace(Regex("""[\\/:*?"<>|\r\n\t]"""), "_")
+        .trim()
+        .trim('.')
+        .take(80)
+    return cleaned.ifBlank { "nuonuo_${System.currentTimeMillis()}" }
 }

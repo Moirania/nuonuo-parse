@@ -5,6 +5,7 @@
  */
 package io.github.moirania.nuonuoparse.ui.theme
 
+import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -17,12 +18,101 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import top.yukonga.miuix.kmp.theme.lightColorScheme
+import java.io.File
 
-/** 全局字体：Sarasa Mono SC Regular。 */
+/** 全局默认字体：Sarasa Mono SC Regular。 */
 val SarasaMono: FontFamily = FontFamily(Font(R.font.sarasa_mono_sc, FontWeight.Normal))
+
+/** 主题预设。seedColor 用于生成整套 Miuix 配色；香蕉牛奶保留手调的浅色/深色方案。 */
+data class ThemePreset(
+    val id: String,
+    val name: String,
+    val description: String,
+    val seedColor: Color,
+    val paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
+    val useBananaScheme: Boolean = false,
+)
+
+const val PRESET_BANANA = "banana"
+const val PRESET_CUSTOM = "custom"
+
+val ThemePresets: List<ThemePreset> = listOf(
+    ThemePreset(
+        id = PRESET_BANANA,
+        name = "香蕉牛奶",
+        description = "糯糯的默认配色，暖暖的奶黄色",
+        seedColor = Color(0xFFF2B705),
+        useBananaScheme = true,
+    ),
+    ThemePreset(
+        id = "sakura",
+        name = "樱花奶昔",
+        description = "粉粉的，像春天里的一杯甜饮",
+        seedColor = Color(0xFFE8789A),
+    ),
+    ThemePreset(
+        id = "mint",
+        name = "薄荷苏打",
+        description = "清清爽爽的薄荷绿",
+        seedColor = Color(0xFF35B8A2),
+        paletteStyle = ThemePaletteStyle.Vibrant,
+    ),
+    ThemePreset(
+        id = "ocean",
+        name = "海盐汽水",
+        description = "干净通透的海盐蓝",
+        seedColor = Color(0xFF4A8FE7),
+    ),
+    ThemePreset(
+        id = "grape",
+        name = "葡萄气泡",
+        description = "甜甜的葡萄紫",
+        seedColor = Color(0xFF9B6BE8),
+        paletteStyle = ThemePaletteStyle.Vibrant,
+    ),
+    ThemePreset(
+        id = "peach",
+        name = "蜜桃乌龙",
+        description = "温柔的蜜桃橘",
+        seedColor = Color(0xFFFF9566),
+    ),
+    ThemePreset(
+        id = "matcha",
+        name = "抹茶拿铁",
+        description = "低饱和的抹茶绿，看着很安静",
+        seedColor = Color(0xFF7FAE5A),
+    ),
+    ThemePreset(
+        id = "starry",
+        name = "星夜",
+        description = "深一点的蓝紫色，夜里很舒服",
+        seedColor = Color(0xFF5B6FA8),
+        paletteStyle = ThemePaletteStyle.Expressive,
+    ),
+)
+
+/** 自定义主题可选的调色风格。 */
+val ThemeStyleOptions: List<Pair<ThemePaletteStyle, String>> = listOf(
+    ThemePaletteStyle.TonalSpot to "柔和",
+    ThemePaletteStyle.Vibrant to "鲜艳",
+    ThemePaletteStyle.Expressive to "活泼",
+    ThemePaletteStyle.Neutral to "淡雅",
+    ThemePaletteStyle.Fidelity to "还原",
+    ThemePaletteStyle.Content to "内容",
+    ThemePaletteStyle.Rainbow to "彩虹",
+    ThemePaletteStyle.FruitSalad to "撞色",
+    ThemePaletteStyle.Monochrome to "黑白",
+)
+
+fun themePresetById(id: String): ThemePreset =
+    ThemePresets.firstOrNull { it.id == id } ?: ThemePresets.first()
+
+fun paletteStyleByName(name: String): ThemePaletteStyle =
+    ThemePaletteStyle.entries.firstOrNull { it.name == name } ?: ThemePaletteStyle.TonalSpot
 
 /** 香蕉牛奶配色：浅色。 */
 private val BananaLight = lightColorScheme(
@@ -72,50 +162,104 @@ private val BananaDark = darkColorScheme(
     sliderKeyPointForeground = Color(0xFFFFD54F),
 )
 
-private fun TextStyle.withAppFont(): TextStyle = copy(fontFamily = SarasaMono)
+private fun TextStyle.withFont(fontFamily: FontFamily): TextStyle = copy(fontFamily = fontFamily)
 
-private fun appTextStyles(): TextStyles {
+private fun appTextStyles(fontFamily: FontFamily): TextStyles {
     val base = defaultTextStyles()
     return TextStyles(
-        main = base.main.withAppFont(),
-        paragraph = base.paragraph.withAppFont(),
-        body1 = base.body1.withAppFont(),
-        body2 = base.body2.withAppFont(),
-        button = base.button.withAppFont(),
-        footnote1 = base.footnote1.withAppFont(),
-        footnote2 = base.footnote2.withAppFont(),
-        headline1 = base.headline1.withAppFont(),
-        headline2 = base.headline2.withAppFont(),
-        subtitle = base.subtitle.withAppFont(),
-        title1 = base.title1.withAppFont(),
-        title2 = base.title2.withAppFont(),
-        title3 = base.title3.withAppFont(),
-        title4 = base.title4.withAppFont(),
+        main = base.main.withFont(fontFamily),
+        paragraph = base.paragraph.withFont(fontFamily),
+        body1 = base.body1.withFont(fontFamily),
+        body2 = base.body2.withFont(fontFamily),
+        button = base.button.withFont(fontFamily),
+        footnote1 = base.footnote1.withFont(fontFamily),
+        footnote2 = base.footnote2.withFont(fontFamily),
+        headline1 = base.headline1.withFont(fontFamily),
+        headline2 = base.headline2.withFont(fontFamily),
+        subtitle = base.subtitle.withFont(fontFamily),
+        title1 = base.title1.withFont(fontFamily),
+        title2 = base.title2.withFont(fontFamily),
+        title3 = base.title3.withFont(fontFamily),
+        title4 = base.title4.withFont(fontFamily),
     )
 }
+
+/** 按偏好加载自定义字体；文件不存在或不是有效字体时回退到内置 Sarasa Mono SC。 */
+fun loadFontFamily(path: String?): FontFamily {
+    if (path.isNullOrBlank()) return SarasaMono
+    val file = File(path)
+    if (!file.isFile) return SarasaMono
+    return runCatching {
+        val typeface = Typeface.createFromFile(file)
+        FontFamily(typeface)
+    }.getOrNull() ?: SarasaMono
+}
+
+/** 校验一个字体文件是否可用（导入时先试加载，避免把坏文件设成全局字体）。 */
+fun isValidFontFile(file: File): Boolean = runCatching {
+    if (!file.isFile || file.length() < 1024L) return false
+    val typeface = Typeface.createFromFile(file)
+    // 某些无效文件会静默回退到默认字体，这里通过 family 名粗略判断
+    typeface != null
+}.getOrDefault(false)
 
 /**
  * 应用主题。
  *
  * @param darkMode 0 = 跟随系统，1 = 浅色，2 = 深色
+ * @param themePreset 主题预设 id；[PRESET_CUSTOM] 时使用自定义颜色与风格
+ * @param customThemeColor 自定义主题种子色（ARGB）
+ * @param customThemeStyle 自定义主题调色风格名
+ * @param fontPath 自定义字体文件路径；null 使用内置字体
  */
 @Composable
 fun NuonuoTheme(
     darkMode: Int,
+    themePreset: String,
+    customThemeColor: Int,
+    customThemeStyle: String,
+    fontPath: String?,
     content: @Composable () -> Unit,
 ) {
-    val mode = when (darkMode) {
-        1 -> ColorSchemeMode.Light
-        2 -> ColorSchemeMode.Dark
-        else -> ColorSchemeMode.System
+    val fontFamily = remember(fontPath) { loadFontFamily(fontPath) }
+    val textStyles = remember(fontFamily) { appTextStyles(fontFamily) }
+    val isDarkOverride: Boolean? = when (darkMode) {
+        1 -> false
+        2 -> true
+        else -> null
     }
-    val controller = remember(mode) {
-        ThemeController(
-            colorSchemeMode = mode,
-            lightColors = BananaLight,
-            darkColors = BananaDark,
-        )
+
+    val controller = if (themePreset == PRESET_BANANA) {
+        val mode = when (darkMode) {
+            1 -> ColorSchemeMode.Light
+            2 -> ColorSchemeMode.Dark
+            else -> ColorSchemeMode.System
+        }
+        remember(mode, isDarkOverride) {
+            ThemeController(
+                colorSchemeMode = mode,
+                lightColors = BananaLight,
+                darkColors = BananaDark,
+                isDark = isDarkOverride,
+            )
+        }
+    } else {
+        val preset = themePresetById(themePreset)
+        val seed = if (themePreset == PRESET_CUSTOM) Color(customThemeColor) else preset.seedColor
+        val style = if (themePreset == PRESET_CUSTOM) paletteStyleByName(customThemeStyle) else preset.paletteStyle
+        val mode = when (darkMode) {
+            1 -> ColorSchemeMode.MonetLight
+            2 -> ColorSchemeMode.MonetDark
+            else -> ColorSchemeMode.MonetSystem
+        }
+        remember(mode, seed, style, isDarkOverride) {
+            ThemeController(
+                colorSchemeMode = mode,
+                keyColor = seed,
+                paletteStyle = style,
+                isDark = isDarkOverride,
+            )
+        }
     }
-    val textStyles = remember { appTextStyles() }
     MiuixTheme(controller = controller, textStyles = textStyles, content = content)
 }

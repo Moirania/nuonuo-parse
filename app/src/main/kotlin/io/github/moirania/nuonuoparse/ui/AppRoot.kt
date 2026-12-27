@@ -6,49 +6,69 @@
 package io.github.moirania.nuonuoparse.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
-import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yunx.app.data.db.AppDatabase
 import com.yunx.app.data.download.DownloadManagerHolder
 import com.yunx.app.ui.SnackbarController
 import com.yunx.app.ui.viewmodel.DownloadViewModel
 import com.yunx.app.ui.viewmodel.ResolveViewModel
+import com.yunx.app.util.StorageDirs
 import io.github.moirania.nuonuoparse.AppEvents
 import io.github.moirania.nuonuoparse.AppPrefs
 import io.github.moirania.nuonuoparse.AppTab
 import io.github.moirania.nuonuoparse.ui.dialogs.AntiResaleDialog
 import io.github.moirania.nuonuoparse.ui.downloads.DownloadsScreen
+import io.github.moirania.nuonuoparse.ui.login.LoginPlatform
+import io.github.moirania.nuonuoparse.ui.login.LoginScreen
 import io.github.moirania.nuonuoparse.ui.parse.ParseScreen
+import io.github.moirania.nuonuoparse.ui.parse.YtDlpController
 import io.github.moirania.nuonuoparse.ui.settings.SettingsScreen
 import io.github.moirania.nuonuoparse.ui.theme.NuonuoTheme
+import io.github.moirania.nuonuoparse.util.ClipboardLink
+import io.github.moirania.nuonuoparse.util.ClipboardLinkDetector
+import io.github.moirania.nuonuoparse.util.StoragePermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -66,8 +86,20 @@ fun AppRoot() {
     val context = LocalContext.current
     val prefs = remember { AppPrefs(context) }
     var darkMode by remember { mutableIntStateOf(prefs.darkMode) }
+    var themePreset by remember { mutableStateOf(prefs.themePreset) }
+    var customThemeColor by remember { mutableIntStateOf(prefs.customThemeColor) }
+    var customThemeStyle by remember { mutableStateOf(prefs.customThemeStyle) }
+    var themeImagePath by remember { mutableStateOf(prefs.themeImagePath) }
+    var customFontPath by remember { mutableStateOf(prefs.customFontPath) }
+    var customFontName by remember { mutableStateOf(prefs.customFontName) }
 
-    NuonuoTheme(darkMode = darkMode) {
+    NuonuoTheme(
+        darkMode = darkMode,
+        themePreset = themePreset,
+        customThemeColor = customThemeColor,
+        customThemeStyle = customThemeStyle,
+        fontPath = customFontPath,
+    ) {
         // 状态栏 / 导航栏图标颜色跟随 App 内选择的深浅色，而不是系统深浅色
         val view = LocalView.current
         val dark = when (darkMode) {
@@ -89,14 +121,18 @@ fun AppRoot() {
         val downloadViewModel: DownloadViewModel = viewModel(
             factory = remember { DownloadViewModel.Factory(DownloadManagerHolder.get(context)) },
         )
+        val ytDlpController = remember { YtDlpController(context) }
         val historyDao = remember { AppDatabase.get(context).historyDao() }
         val history by remember { historyDao.observeAll() }.collectAsState(initial = emptyList())
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val scope = rememberCoroutineScope()
 
         var tab by rememberSaveable { mutableStateOf(AppTab.PARSE) }
         var inputText by rememberSaveable { mutableStateOf("") }
         var pendingSharedText by remember { mutableStateOf<String?>(null) }
         var showAntiResale by remember { mutableStateOf(!prefs.antiResaleAccepted) }
+        var clipboardLink by remember { mutableStateOf<ClipboardLink?>(null) }
+        var loginPlatform by remember { mutableStateOf<LoginPlatform?>(null) }
+        var loginRevision by remember { mutableIntStateOf(0) }
         val snackbarHostState = remember { SnackbarHostState() }
 
         // 通知点击 / 外部入口切换 Tab
@@ -126,6 +162,22 @@ fun AppRoot() {
                 }
             }
         }
+        // 下载保存前的存储权限（Android 9-），以及尽量提前建好 Download/糯糯 文件夹
+        val storagePermissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted -> StoragePermissionGate.onResult(granted) }
+        DisposableEffect(Unit) {
+            StoragePermissionGate.request = {
+                runCatching { storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+            }
+            onDispose { StoragePermissionGate.request = null }
+        }
+        LaunchedEffect(Unit) {
+            DownloadManagerHolder.get(context).storagePermissionProvider = {
+                StoragePermissionGate.ensure(context)
+            }
+            withContext(Dispatchers.IO) { runCatching { StorageDirs.ensureDefaultDir() } }
+        }
         // Android 13+ 通知权限（后台下载进度通知需要）
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
@@ -138,10 +190,39 @@ fun AppRoot() {
                 runCatching { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
             }
         }
+        // 剪贴板链接检测：每次回到前台读一次剪贴板，有链接就在解析页顶部提示
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    val link = ClipboardLinkDetector.readFromClipboard(context)
+                    if (link != null &&
+                        link.url != prefs.dismissedClipboardLink &&
+                        !inputText.contains(link.url)
+                    ) {
+                        clipboardLink = link
+                    }
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
 
         val parseIcon = remember { MiuixIcons.Symbol.Link.toImageVector() }
         val downloadIcon = remember { MiuixIcons.Symbol.Download.toImageVector() }
         val settingsIcon = remember { MiuixIcons.Symbol.Settings.toImageVector() }
+
+        if (loginPlatform != null) {
+            LoginScreen(
+                platform = loginPlatform!!,
+                onBack = { loginPlatform = null },
+                onSaved = {
+                    loginPlatform = null
+                    loginRevision++
+                },
+            )
+            return@NuonuoTheme
+        }
 
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -175,29 +256,75 @@ fun AppRoot() {
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                when (tab) {
-                    AppTab.PARSE -> ParseScreen(
-                        viewModel = resolveViewModel,
-                        inputText = inputText,
-                        onInputTextChange = { inputText = it },
-                        sharedText = pendingSharedText,
-                        onSharedTextConsumed = { pendingSharedText = null },
-                        history = history,
-                        onDeleteHistory = { entry -> scope.launch(Dispatchers.IO) { historyDao.delete(entry.id) } },
-                        onClearHistory = { scope.launch(Dispatchers.IO) { historyDao.clear() } },
-                        onOpenDownloads = { tab = AppTab.DOWNLOADS },
-                    )
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        val direction = if (forward) 1 else -1
+                        (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 6 * direction }) togetherWith
+                            (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -it / 8 * direction })
+                    },
+                    label = "tabContent",
+                ) { targetTab ->
+                    when (targetTab) {
+                        AppTab.PARSE -> ParseScreen(
+                            viewModel = resolveViewModel,
+                            ytDlpController = ytDlpController,
+                            inputText = inputText,
+                            onInputTextChange = { inputText = it },
+                            sharedText = pendingSharedText,
+                            onSharedTextConsumed = { pendingSharedText = null },
+                            clipboardLink = clipboardLink,
+                            onClipboardPaste = { link ->
+                                inputText = link.rawText
+                                clipboardLink = null
+                                prefs.dismissedClipboardLink = link.url
+                            },
+                            onClipboardDismiss = {
+                                clipboardLink?.let { prefs.dismissedClipboardLink = it.url }
+                                clipboardLink = null
+                            },
+                            history = history,
+                            onDeleteHistory = { entry -> scope.launch(Dispatchers.IO) { historyDao.delete(entry.id) } },
+                            onClearHistory = { scope.launch(Dispatchers.IO) { historyDao.clear() } },
+                            onOpenDownloads = { tab = AppTab.DOWNLOADS },
+                        )
 
-                    AppTab.DOWNLOADS -> DownloadsScreen(viewModel = downloadViewModel)
+                        AppTab.DOWNLOADS -> DownloadsScreen(viewModel = downloadViewModel)
 
-                    AppTab.SETTINGS -> SettingsScreen(
-                        darkMode = darkMode,
-                        onDarkModeChange = { mode ->
-                            darkMode = mode
-                            prefs.darkMode = mode
-                        },
-                        onShowAntiResale = { showAntiResale = true },
-                    )
+                        AppTab.SETTINGS -> SettingsScreen(
+                            darkMode = darkMode,
+                            onDarkModeChange = { mode ->
+                                darkMode = mode
+                                prefs.darkMode = mode
+                            },
+                            themePreset = themePreset,
+                            customThemeColor = customThemeColor,
+                            customThemeStyle = customThemeStyle,
+                            themeImagePath = themeImagePath,
+                            customFontPath = customFontPath,
+                            customFontName = customFontName,
+                            onAppearanceChange = { preset, color, style, imagePath ->
+                                themePreset = preset
+                                customThemeColor = color
+                                customThemeStyle = style
+                                themeImagePath = imagePath
+                                prefs.themePreset = preset
+                                prefs.customThemeColor = color
+                                prefs.customThemeStyle = style
+                                prefs.themeImagePath = imagePath
+                            },
+                            onFontChange = { path, name ->
+                                customFontPath = path
+                                customFontName = name
+                                prefs.customFontPath = path
+                                prefs.customFontName = name
+                            },
+                            onShowAntiResale = { showAntiResale = true },
+                            onOpenLogin = { platform -> loginPlatform = platform },
+                            loginRevision = loginRevision,
+                        )
+                    }
                 }
 
                 // 必须放在 Scaffold 内容里：OverlayDialog 依赖 Scaffold 提供的弹窗宿主

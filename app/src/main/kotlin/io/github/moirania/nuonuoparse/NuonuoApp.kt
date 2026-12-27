@@ -7,10 +7,14 @@ package io.github.moirania.nuonuoparse
 
 import android.app.Application
 import com.yunx.app.util.AppStrings
+import com.yunx.app.util.StorageDirs
+import io.github.moirania.nuonuoparse.ui.login.AccountLoginManager
 
 class NuonuoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppStrings.install(this)
+        AccountLoginManager.init(this)
+        runCatching { StorageDirs.ensureDefaultDir() }
     }
 }

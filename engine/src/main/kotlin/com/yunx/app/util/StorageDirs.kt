@@ -30,17 +30,29 @@ import java.io.File
  */
 object StorageDirs {
 
-    /**
-     * 默认下载目录：公共 `Download` 根目录。
-     *
-     * 内置下载器落点就是这里（MediaStore 的 `RELATIVE_PATH = Download`）；引擎直接拿绝对路径。
-     * 注意 `getExternalStoragePublicDirectory` 已废弃（分区存储时代推荐 MediaStore），
-     * 但引擎本来就必须用真实路径，这里没有替代品。
-     */
+    /** 本软件在公共 Download 目录下的专属文件夹名：/storage/emulated/0/Download/糯糯 */
+    const val APP_FOLDER_NAME = "糯糯"
+
+    /** 公共 Download 根目录：/storage/emulated/0/Download */
     @Suppress("DEPRECATION")
-    fun defaultDownloadDir(): File =
+    fun publicDownloadRoot(): File =
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+    /**
+     * 默认下载目录：公共 `Download/糯糯` 专属文件夹。
+     *
+     * 内置下载器（Android 10+ 走 MediaStore 的 `RELATIVE_PATH = Download/糯糯`；
+     * Android 9- 走真实路径）与引擎（真实路径）共用同一落点。
+     */
+    fun defaultDownloadDir(): File = File(publicDownloadRoot(), APP_FOLDER_NAME)
 
     /** 默认下载目录的绝对路径（UI 展示用） */
     fun defaultDownloadPath(): String = defaultDownloadDir().absolutePath
+
+    /** 尽力创建默认下载目录（Android 10+ 若受分区存储限制创建失败也无妨，首次保存时由 MediaStore 自动建目录） */
+    fun ensureDefaultDir(): File {
+        val dir = defaultDownloadDir()
+        runCatching { if (!dir.exists()) dir.mkdirs() }
+        return dir
+    }
 }

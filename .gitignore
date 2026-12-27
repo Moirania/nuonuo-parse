@@ -31,3 +31,7 @@ signing/
 # Build outputs
 *.apk
 *.aab
+
+# Python
+__pycache__/
+*.pyc

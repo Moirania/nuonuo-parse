@@ -5,6 +5,11 @@
  */
 package io.github.moirania.nuonuoparse.ui.downloads
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -140,6 +145,13 @@ fun DownloadsScreen(viewModel: DownloadViewModel) {
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "下载的文件统一保存在 /storage/emulated/0/Download/糯糯/ 里。",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                 }
             }
         } else {
@@ -159,6 +171,7 @@ fun DownloadsScreen(viewModel: DownloadViewModel) {
                         onResume = { viewModel.resume(task.id) },
                         onRemove = { viewModel.remove(task.id) },
                         onRedownload = { viewModel.redownload(task) },
+                        modifier = Modifier.animateItem(fadeInSpec = tween(220), fadeOutSpec = tween(180)),
                     )
                 }
             }
@@ -203,12 +216,14 @@ private fun TaskCard(
     onResume: () -> Unit,
     onRemove: () -> Unit,
     onRedownload: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .padding(bottom = 10.dp),
+            .padding(bottom = 10.dp)
+            .animateContentSize(),
         insideMargin = PaddingValues(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -285,17 +300,23 @@ private fun TaskCard(
         val active = task.status == DownloadTaskEntity.STATUS_DOWNLOADING ||
             task.status == DownloadTaskEntity.STATUS_PAUSED ||
             task.status == DownloadTaskEntity.STATUS_PENDING
-        if (active) {
-            val progress = if (task.totalSize > 0L) {
-                (task.downloadedSize.toFloat() / task.totalSize.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
+        AnimatedVisibility(
+            visible = active,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(150)),
+        ) {
+            Column {
+                val progress = if (task.totalSize > 0L) {
+                    (task.downloadedSize.toFloat() / task.totalSize.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = progress,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
