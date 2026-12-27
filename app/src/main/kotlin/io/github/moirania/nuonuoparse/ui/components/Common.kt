@@ -42,6 +42,8 @@ fun sharePlatformLogo(platform: SharePlatform): Int = when (platform) {
     SharePlatform.LANZOU -> EngineR.drawable.logo_lanzou
     SharePlatform.GITHUB -> EngineR.drawable.logo_github
     SharePlatform.CNB -> EngineR.drawable.logo_cnb
+    SharePlatform.GITEE -> EngineR.drawable.logo_gitee
+    SharePlatform.CTFILE -> EngineR.drawable.logo_ctfile
 }
 
 @DrawableRes
@@ -59,6 +61,8 @@ fun videoPlatformLogo(platform: VideoPlatform): Int = when (platform) {
 /** 解析历史里的平台标识（枚举 name）→ 图标；查不到返回 null。 */
 @DrawableRes
 fun historyLogo(sourceType: String, platform: String): Int? = when {
+    platform == SharePlatform.GITEE.name -> EngineR.drawable.logo_gitee
+    platform == SharePlatform.CTFILE.name -> EngineR.drawable.logo_ctfile
     platform == SharePlatform.CNB.name -> EngineR.drawable.logo_cnb
     sourceType == "DRIVE" -> SharePlatform.entries.firstOrNull { it.name == platform }?.let(::sharePlatformLogo)
     sourceType == "VIDEO" -> VideoPlatform.entries.firstOrNull { it.name == platform }?.let(::videoPlatformLogo)
@@ -67,6 +71,8 @@ fun historyLogo(sourceType: String, platform: String): Int? = when {
 }
 
 fun historyPlatformLabel(sourceType: String, platform: String): String = when {
+    platform == SharePlatform.GITEE.name -> SharePlatform.GITEE.displayName
+    platform == SharePlatform.CTFILE.name -> SharePlatform.CTFILE.displayName
     platform == SharePlatform.CNB.name -> SharePlatform.CNB.displayName
     sourceType == "DRIVE" -> SharePlatform.entries.firstOrNull { it.name == platform }?.displayName ?: platform
     sourceType == "VIDEO" -> VideoPlatform.entries.firstOrNull { it.name == platform }?.displayName ?: platform

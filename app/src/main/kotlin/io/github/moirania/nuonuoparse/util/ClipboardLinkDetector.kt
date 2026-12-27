@@ -52,6 +52,8 @@ object ClipboardLinkDetector {
         return when {
             host == "github.com" || host.endsWith(".github.com") || host == "githubusercontent.com" -> "GitHub"
             host == "cnb.cool" || host.endsWith(".cnb.cool") -> "CNB"
+            host == "gitee.com" || host.endsWith(".gitee.com") || host.endsWith("giteeusercontent.com") -> "Gitee"
+            host == "ctfile.com" || host.endsWith(".ctfile.com") || host.contains("ctfile") -> "城通网盘"
             host.endsWith("youtube.com") || host == "youtu.be" -> "YouTube"
             host.endsWith("x.com") || host.endsWith("twitter.com") -> "X"
             host.endsWith("tiktok.com") -> "TikTok"

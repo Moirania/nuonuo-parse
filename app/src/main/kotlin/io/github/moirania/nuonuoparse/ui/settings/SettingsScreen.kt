@@ -59,6 +59,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yunx.app.data.prefs.SettingsRepository
+import com.yunx.app.data.network.PlatformTokenStore
+import io.github.moirania.nuonuoparse.ui.components.platformLogoColorFilter
 import io.github.moirania.nuonuoparse.BuildConfig
 import io.github.moirania.nuonuoparse.AppPrefs
 import io.github.moirania.nuonuoparse.ui.dialogs.AppUpdateDialog
@@ -76,6 +78,7 @@ import io.github.moirania.nuonuoparse.ui.dialogs.LicensesDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.QqGroupDialog
 import io.github.moirania.nuonuoparse.ui.login.LoginTarget
 import io.github.moirania.nuonuoparse.ui.login.NetdiskLoginItems
+import io.github.moirania.nuonuoparse.ui.login.TokenLoginItems
 import io.github.moirania.nuonuoparse.ui.login.rememberMultiAccountViewModel
 import io.github.moirania.nuonuoparse.ui.login.rememberVideoAccountViewModel
 import com.yunx.app.data.network.video.VideoPlatform
@@ -351,6 +354,44 @@ fun SettingsScreen(
                             },
                             onClick = {
                                 onOpenLogin(LoginTarget.Netdisk(item.key, openManageFirst = accounts.isNotEmpty()))
+                            },
+                        )
+                    }
+                }
+            }
+
+            item { SmallTitle(text = "代码托管与扩展平台登录（GitHub / CNB / Gitee / 城通）") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    TokenLoginItems.forEach { item ->
+                        val token = remember(loginRevision, item.key) {
+                            PlatformTokenStore.get(context.applicationContext, item.key)
+                        }
+                        val summary = if (token != null) {
+                            "已保存令牌（${PlatformTokenStore.maskToken(token)}）· 点按验证、更换或退出登录"
+                        } else {
+                            "未登录 · 点一下使用访问令牌登录（公开内容也可免登录直接解析）"
+                        }
+                        ArrowPreference(
+                            title = item.label,
+                            summary = summary,
+                            startAction = {
+                                Image(
+                                    painter = painterResource(item.logoRes),
+                                    contentDescription = item.label,
+                                    colorFilter = platformLogoColorFilter(item.logoRes),
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                )
+                            },
+                            onClick = {
+                                onOpenLogin(LoginTarget.Token(item.key))
                             },
                         )
                     }

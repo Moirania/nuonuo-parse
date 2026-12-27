@@ -75,7 +75,7 @@
 - AndroidX Core、Activity、Lifecycle、Room、WebKit、Material3、Jetpack Compose（Runtime、UI、Foundation、Animation）
 - **AndroidX Media3（ExoPlayer、UI、HLS）1.4.1**：用于 YunX 原版在线视频/音频预览播放器
 - **Coil 3（coil-compose、coil-network-okhttp）3.0.4**：用于预览页与 GitHub Markdown 图片加载
-- **multiplatform-markdown-renderer-m3 0.35.0**（Mike Penz）：用于 GitHub README 与 Markdown 文本预览
+- **multiplatform-markdown-renderer-m3 0.35.0**（Mike Penz）：用于 GitHub / CNB / Gitee README、Markdown 文本预览与软件更新弹窗的更新内容渲染
 - **ZXing Core 3.5.3**：用于生成直链分享二维码与识别相册二维码图片
 - OkHttp 4.12（Square）、Kotlinx Coroutines、Kotlinx Serialization
 
@@ -85,4 +85,6 @@
 - 微信图标 `logo_wechat_mp.png` 由项目作者提供，用于标识微信/公众号平台。
 - CNB 图标 `logo_cnb.xml` 依据 CNB 官方站点 `https://cnb.cool/images/favicon.svg` 转为 Android VectorDrawable，仅用于标识 CNB 平台。
 - YouTube、X、TikTok、Instagram 品牌图标（`logo_youtube.xml`、`logo_x.xml`、`logo_tiktok.xml`、`logo_instagram.xml`）依据各平台公开官方品牌造型绘制（参考 Simple Icons 图形路径，https://simpleicons.org/ ，CC0 1.0；配色采用各品牌官方配色），仅用于标识对应解析来源平台。YouTube、X、TikTok、Instagram 名称与商标归其各自权利人所有，本项目与上述公司无隶属或背书关系。
+- Gitee 图标 `logo_gitee.xml` 参考 Simple Icons 的 Gitee 图形路径绘制（https://simpleicons.org/ ，图标路径 CC0 1.0；品牌红 `#C71D23`），仅用于标识 Gitee 平台。Gitee 名称与商标归其各自权利人所有，本项目与 Gitee 无隶属或背书关系。
+- 城通网盘图标 `logo_ctfile.png` 来自城通官网公开静态资源 `https://urlstatic.ctfile.com/assets/logo-Duae6WBF.png`，仅用于标识城通网盘平台；城通网盘名称与商标归其权利人所有，本项目与城通无隶属或背书关系。
 - 应用图标与 QQ 群二维码、赞赏码由项目作者提供。

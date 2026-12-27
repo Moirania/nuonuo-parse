@@ -275,6 +275,8 @@
     <string name="platform_lanzou">蓝奏云</string>
     <string name="platform_github">GitHub</string>
     <string name="platform_cnb">CNB</string>
+    <string name="platform_gitee">Gitee</string>
+    <string name="platform_ctfile">城通网盘</string>
     <string name="snack_no_browser_link_copied">未找到可用浏览器，链接已复制</string>
     <string name="snack_gopeed_dir_updated">Gopeed 下载目录已更新：%1$s</string>
     <string name="snack_engine_dir_no_real_path">这个位置拿不到真实路径，请手动输入目录</string>

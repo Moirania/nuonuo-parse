@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.m3.Markdown
+import com.yunx.app.ui.components.compactMarkdownTypography
 import io.github.moirania.nuonuoparse.BuildConfig
+import io.github.moirania.nuonuoparse.ui.login.MiuixMaterialThemeBridge
 import io.github.moirania.nuonuoparse.util.AppUpdateController
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -64,14 +67,15 @@ fun AppUpdateDialog(controller: AppUpdateController) {
                 }
 
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Text("更新内容", style = MiuixTheme.textStyles.subtitle, color = MiuixTheme.colorScheme.onSurface)
-                    SelectionContainer {
-                        Text(
-                            text = pending.release.body.ifBlank { "本次版本优化了稳定性与细节体验，建议更新。" },
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("更新内容", style = MiuixTheme.textStyles.subtitle, color = MiuixTheme.colorScheme.onSurface)
+                        MiuixMaterialThemeBridge {
+                            Markdown(
+                                content = pending.release.body.ifBlank { "本次版本优化了稳定性与细节体验，建议更新。" },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                typography = remember { compactMarkdownTypography() },
+                            )
+                        }
                     }
                 }
 

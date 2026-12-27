@@ -32,6 +32,8 @@ import com.yunx.app.util.AppStrings
 enum class SharePlatform(@StringRes val displayNameRes: Int) {
     GITHUB(R.string.platform_github),
     CNB(R.string.platform_cnb),
+    GITEE(R.string.platform_gitee),
+    CTFILE(R.string.platform_ctfile),
     UC(R.string.platform_uc),
     XUNLEI(R.string.platform_xunlei),
     BAIDU(R.string.platform_baidu),

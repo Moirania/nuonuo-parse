@@ -8,6 +8,7 @@ package io.github.moirania.nuonuoparse.ui.login
 import com.yunx.app.R as EngineR
 import com.yunx.app.data.download.DownloadPlatform
 import com.yunx.app.data.network.SharePlatform
+import com.yunx.app.data.network.PlatformTokenStore
 import com.yunx.app.data.network.video.VideoPlatform
 
 /**
@@ -26,7 +27,26 @@ sealed interface LoginTarget {
         val platform: VideoPlatform,
         override val openManageFirst: Boolean = false,
     ) : LoginTarget
+
+    data class Token(
+        val platformKey: String,
+        override val openManageFirst: Boolean = false,
+    ) : LoginTarget
 }
+
+data class TokenLoginItem(
+    val key: String,
+    val label: String,
+    val logoRes: Int,
+)
+
+/** 使用访问令牌 / 会话 Token 登录的平台（与网盘 Cookie/扫码登录分开）。 */
+val TokenLoginItems = listOf(
+    TokenLoginItem(PlatformTokenStore.PLATFORM_GITHUB, "GitHub", EngineR.drawable.logo_github),
+    TokenLoginItem(PlatformTokenStore.PLATFORM_CNB, "CNB（cnb.cool）", EngineR.drawable.logo_cnb),
+    TokenLoginItem(PlatformTokenStore.PLATFORM_GITEE, "Gitee", EngineR.drawable.logo_gitee),
+    TokenLoginItem(PlatformTokenStore.PLATFORM_CTFILE, "城通网盘", EngineR.drawable.logo_ctfile),
+)
 
 data class NetdiskLoginItem(
     val key: String,
@@ -66,6 +86,8 @@ fun SharePlatform.toNetdiskLoginKey(): String? = when (this) {
     SharePlatform.LANZOU -> DownloadPlatform.LANZOU
     SharePlatform.GITHUB -> null
     SharePlatform.CNB -> null
+    SharePlatform.GITEE -> null
+    SharePlatform.CTFILE -> null
 }
 
 fun VideoPlatform.toLoginTarget(openManage: Boolean = false): LoginTarget =

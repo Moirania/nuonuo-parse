@@ -23,6 +23,9 @@ import com.yunx.app.data.network.GitHubLinkType
 import com.yunx.app.data.network.CnbLinkParser
 import com.yunx.app.data.network.CnbLinkType
 import com.yunx.app.data.network.ShareLinkParser
+import com.yunx.app.data.network.CtfileLinkParser
+import com.yunx.app.data.network.GiteeLinkParser
+import com.yunx.app.data.network.GiteeLinkType
 import com.yunx.app.data.network.video.VideoLinkParser
 import java.net.URI
 import java.util.Locale
@@ -52,11 +55,19 @@ private fun historyBookmarkIdentity(link: String, sourceType: String): HistoryBo
     when (sourceType) {
         HistoryEntity.SOURCE_DRIVE -> ShareLinkParser.parse(link)?.let {
             HistoryBookmarkIdentity(it.platform.name, "share", listOf(it.shareId))
+        } ?: CtfileLinkParser.parse(link)?.let {
+            HistoryBookmarkIdentity("CTFILE", it.kind, listOf(it.id))
         }
         HistoryEntity.SOURCE_VIDEO -> VideoLinkParser.parse(link)
             ?.takeUnless { it.isShortLink || it.id.isBlank() }
             ?.let { HistoryBookmarkIdentity(it.platform.name, it.kind, listOf(it.id)) }
-        HistoryEntity.SOURCE_GITHUB -> CnbLinkParser.parse(link)?.let { cnb ->
+        HistoryEntity.SOURCE_GITHUB -> GiteeLinkParser.parse(link)?.let { gitee ->
+            when (gitee) {
+                is GiteeLinkType.Repository -> HistoryBookmarkIdentity("GITEE", "repository", listOf(gitee.repoPath.lowercase(Locale.ROOT)))
+                is GiteeLinkType.User -> HistoryBookmarkIdentity("GITEE", "user", listOf(gitee.username.lowercase(Locale.ROOT)))
+                is GiteeLinkType.DirectFile -> HistoryBookmarkIdentity("GITEE", "file", listOf(gitee.url))
+            }
+        } ?: CnbLinkParser.parse(link)?.let { cnb ->
             when (cnb) {
                 is CnbLinkType.Repository -> HistoryBookmarkIdentity("CNB", "repository", listOf(cnb.repoPath.lowercase(Locale.ROOT)))
                 is CnbLinkType.Group -> HistoryBookmarkIdentity("CNB", "group", listOf(cnb.slug.lowercase(Locale.ROOT)))

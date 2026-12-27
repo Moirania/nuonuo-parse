@@ -48,7 +48,11 @@ object DownloadManagerHolder {
             context = appContext,
             dao = db.downloadTaskDao(),
             downloader = ChunkDownloader({ HttpClients.downloadClient() }),
-            threadProvider = { platform -> settings.downloadThreadsFor(platform) },
+            threadProvider = { platform ->
+                val t = settings.downloadThreadsFor(platform)
+                // 城通直链签名 URL 带 limit=2 并发连接限制，超线程会被 CDN 拒绝
+                if (platform == DownloadPlatform.CTFILE) t.coerceIn(1, 2) else t
+            },
             saveDirProvider = { settings.downloadDirUri },
             concurrencyProvider = { settings.maxConcurrentDownloads },
             speedLimitProvider = { settings.downloadSpeedLimit },

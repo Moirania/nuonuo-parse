@@ -401,30 +401,43 @@ fun HelpDialog(
             )
             SectionTitle("2. 支持哪些链接？不同链接走哪个引擎？")
             HighlightedText(
-                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub、CNB（cnb.cool）公开仓库的目录 / Release / 文件与 README（CNB 仅支持免登录公开仓库，不套 GitHub 镜像）。这些优先走 YunX 解析引擎。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些也走 YunX 引擎。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram（首页支持平台区展示对应官方品牌图标）以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp。\n\n明确不支持：Telegram、磁力链接与 BT 种子下载仍不支持。粘贴 magnet: 种子链接或 t.me 链接时，软件会直接给出「暂不支持」的中文提示，不会硬塞进 yt-dlp 报一堆看不懂的错误。",
+                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub、CNB（cnb.cool）、Gitee（gitee.com）公开仓库的目录 / Release 附件 / 文件直链与 README 渲染，还有城通网盘（ctfile.com）分享链接解析。这些优先走 YunX 解析内核或官方公开接口，下载均不套 GitHub 镜像。\n\nGitee 说明：支持仓库根 / tree 目录逐层浏览（目录 JSON 走网页公开接口，绕开匿名 api/v5 403 限流）、单文件 raw 与 Release 附件下载（最新版 / 预发布徽章与分页）、README Markdown 渲染；在设置页配置 Gitee 私人令牌后会优先走官方 api/v5。Gitee 官方源码 zip 打包页有图形验证码，所以列表里不提供源码 zip 一键下载。\n\n城通网盘说明：支持 f / file / d / dir / l / list / s / share 分享链接，提取码可放在 ?p= 参数、?passcode= 参数或随文案的「访问密码：xxxx」一起粘贴。带密码分享触发官方安全校验时，手机会在本地自动计算官方 ALTCHA（PBKDF2）工作量证明，不经第三方服务器；支持文件夹逐层浏览、多选与整文件夹递归批量下载。城通直链有有效期，且免费通道速度由城通官方策略限制（部分链接官方限速约 30KB/s），签名链接限制同时连接数不超过 2，糯糯已自动把城通下载线程收敛到 2 以内。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些走 YunX 引擎。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram（首页支持平台区展示对应官方品牌图标）以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp。\n\n明确不支持：Telegram、磁力链接与 BT 种子下载仍不支持。粘贴 magnet: 种子链接或 t.me 链接时，软件会直接给出「暂不支持」的中文提示，不会硬塞进 yt-dlp 报一堆看不懂的错误。",
                 rules = listOf(
-                    H("YunX 解析引擎", HighlightTone.PRIMARY),
+                    H("YunX", HighlightTone.PRIMARY),
+                    H("Gitee（gitee.com）公开仓库", HighlightTone.TEAL),
+                    H("城通网盘（ctfile.com）", HighlightTone.TEAL),
+                    H("不套 GitHub 镜像", HighlightTone.TEAL),
+                    H("私人令牌", HighlightTone.BLUE),
+                    H("图形验证码", HighlightTone.AMBER),
+                    H("不提供源码 zip 一键下载", HighlightTone.AMBER),
+                    H("访问密码：xxxx", HighlightTone.CORAL),
+                    H("本地自动计算官方 ALTCHA（PBKDF2）工作量证明", HighlightTone.TEAL),
+                    H("不经第三方服务器", HighlightTone.BLUE),
+                    H("官方策略限制", HighlightTone.CORAL),
+                    H("收敛到 2 以内", HighlightTone.AMBER),
                     H("yt-dlp", HighlightTone.BLUE),
                     H("上千个网站", HighlightTone.BLUE),
-                    H("用通用引擎再试一次", HighlightTone.TEAL),
                     H("明确不支持", HighlightTone.CORAL),
                     H("Telegram、磁力链接与 BT 种子下载仍不支持", HighlightTone.CORAL),
                     H("暂不支持", HighlightTone.CORAL),
-                    H("CNB（cnb.cool）公开仓库", HighlightTone.TEAL),
                     H("官方品牌图标", HighlightTone.BLUE),
-                    H("仅支持免登录公开仓库", HighlightTone.AMBER),
-                    H("不套 GitHub 镜像", HighlightTone.TEAL),
                 ),
             )
             SectionTitle("3. 为什么要登录账号？怎么登录？")
             HighlightedText(
-                text = "很多网盘不登录就不给直链，或者只给很慢的游客通道。B站等平台不登录只能拿到标清画质。\n\n在「设置 → 网盘账号 / 视频平台账号」里点对应平台，就会打开官方网页登录页（或扫码、短信、账号密码、手动填 Cookie，和 YunX 的登录方式一致）。登录凭证只保存在你手机本地的数据库里，不会上传到任何服务器。\n\n如果解析时提示「未登录」或「请先登录」，报错卡片和详情页上的提示是可以直接点的，点一下就能跳到对应平台的登录页。登录好后回来点「重试」即可。\n\n已登录的平台点进去可以管理多个账号：设主账号、改备注、退出单个账号或添加新账号。",
+                text = "很多网盘不登录就不给直链，或者只给很慢的游客通道。B站等平台不登录只能拿到标清画质。\n\n在「设置 → 网盘账号 / 视频平台账号」里点对应平台，就会打开官方网页登录页（或扫码、短信、账号密码、手动填 Cookie，和 YunX 的登录方式一致）。登录凭证只保存在你手机本地的数据库里，不会上传到任何服务器。\n\n如果解析时提示「未登录」或「请先登录」，报错卡片和详情页上的提示是可以直接点的，点一下就能跳到对应平台的登录页。登录好后回来点「重试」即可。\n\n已登录的平台点进去可以管理多个账号：设主账号、改备注、退出单个账号或添加新账号。\n\n设置页另有「代码托管与扩展平台登录」区：支持 GitHub（Personal Access Token）、CNB（cnb.cool 访问令牌）、Gitee（私人令牌）与城通网盘（网页登录后的 session_token）。进入页面可一键打开官方令牌创建页、粘贴后点「验证并保存」在线核验身份，验证通过才写入本机；令牌用密码框掩码输入、不会完整回显也不会写日志，可随时点「退出登录（清除本机令牌）」删除。",
                 rules = listOf(
                     H("官方网页登录页", HighlightTone.PRIMARY),
                     H("只保存在你手机本地的数据库里，不会上传到任何服务器", HighlightTone.TEAL),
                     H("提示是可以直接点的", HighlightTone.BLUE),
                     H("点一下就能跳到对应平台的登录页", HighlightTone.BLUE),
                     H("设主账号、改备注、退出", HighlightTone.AMBER),
+                    H("GitHub（Personal Access Token）", HighlightTone.BLUE),
+                    H("CNB（cnb.cool 访问令牌）", HighlightTone.TEAL),
+                    H("Gitee（私人令牌）", HighlightTone.TEAL),
+                    H("session_token", HighlightTone.VIOLET),
+                    H("验证并保存", HighlightTone.PRIMARY),
+                    H("退出登录（清除本机令牌）", HighlightTone.CORAL),
                     H("YunX", HighlightTone.TEAL),
                     H("Cookie", HighlightTone.VIOLET),
                     H("官方", HighlightTone.PRIMARY),
@@ -476,7 +489,7 @@ fun HelpDialog(
             Spacer(Modifier.height(4.dp))
                         SectionTitle("7. 网盘文件夹预览和下载（和 YunX 一模一样）")
             HighlightedText(
-                text = "网盘分享链接解析出来后，现在直接用 YunX 原版的文件夹详情页：\n· 像逛自己网盘一样一层层点进子文件夹，顶部有面包屑路径，返回上一级、记住每个文件夹滑到的位置；\n· 文件多时点顶部搜索框，只搜当前这个目录里的文件名；\n· 点「多选」勾选多个文件，底部一次批量下载；文件夹菜单可以下载整个文件夹、把文件夹转存到自己网盘；\n· 点单个文件会弹出 YunX 原版操作面板：「下载」会拉出原版下载直链弹窗（里面有复制链接、分享直链和开始下载），「在线预览」直接在线看内容，「转存到网盘」让你挑选自己网盘里的目标文件夹（转存需要先登录对应网盘账号），还能「添加至收藏」。\n· 在线预览支持：图片（左右滑动翻页、双指缩放）、视频和音频（流式播放，音视频分离格式也会合并声音播放，不用先下载完）、TXT 与代码文本、Markdown 渲染。\n· GitHub 与 CNB（cnb.cool）公开仓库页支持目录浏览、Releases 徽章与附件下载、README 原文渲染和「下拉刷新」当前目录（CNB 根目录含「代码」与「Releases」两个文件夹，下载走 cnb.cool 官方直链）。",
+                text = "网盘分享链接解析出来后，现在直接用 YunX 原版的文件夹详情页：\n· 像逛自己网盘一样一层层点进子文件夹，顶部有面包屑路径，返回上一级、记住每个文件夹滑到的位置；\n· 文件多时点顶部搜索框，只搜当前这个目录里的文件名；\n· 点「多选」勾选多个文件，底部一次批量下载；文件夹菜单可以下载整个文件夹、把文件夹转存到自己网盘；\n· 点单个文件会弹出 YunX 原版操作面板：「下载」会拉出原版下载直链弹窗（里面有复制链接、分享直链和开始下载），「在线预览」直接在线看内容，「转存到网盘」让你挑选自己网盘里的目标文件夹（转存需要先登录对应网盘账号），还能「添加至收藏」。\n· 在线预览支持：图片（左右滑动翻页、双指缩放）、视频和音频（流式播放，音视频分离格式也会合并声音播放，不用先下载完）、TXT 与代码文本、Markdown 渲染。\n· GitHub、CNB（cnb.cool）与 Gitee（gitee.com）公开仓库页支持目录浏览、Releases 徽章与附件下载、README Markdown 渲染和「下拉刷新」当前目录（根目录含「代码」与「Releases」两个文件夹；CNB 额外提供源码 zip，Gitee 与 CNB 下载走各自官方直链）。",
                 rules = listOf(
                     H("和 YunX 一模一样", HighlightTone.PRIMARY),
                     H("YunX 原版的文件夹详情页", HighlightTone.TEAL),
@@ -571,7 +584,7 @@ fun HelpDialog(
             )
             SectionTitle("12. 自动更新、图标按钮与全面屏手势返回")
             HighlightedText(
-                text = "· 更新检测：默认每次打开软件自动检查一次 GitHub 上 Moirania/nuonuo-parse 的最新 Release。有新版本时首页顶部会出现「发现新版本」横幅，点进去看更新内容，下载时核对 GitHub SHA-256 和签名证书一致后才调起安装。GitHub 太慢可以点「镜像加速下载」；不想升级某个版本可以点「跳过此版本」。设置里可以关掉自动检查或随时手动检查。\n· 图标按钮规范：下载页右上角是三个 40dp 统一尺寸、严格居中的矢量图标按钮——全部暂停、全部继续、清空列表（红色删除图标），点按会弹确认框或底部提示；任务卡片尾部也是暂停/继续/重新下载与删除图标。首页「特色工具」右上角的 Cookie 导入（钥匙）、解析内核更新、检查应用更新同样改成了 36dp 圆角浅底图标按钮，不再用黄色文字胶囊。深色模式下 GitHub 和 X 的黑色图标会自动反白，不会黑成一团看不清。\n· 全面屏手势返回：从屏幕边缘往里滑返回时，软件会按轻重顺序处理——先关弹窗和全屏预览，多选时先退出多选，在网盘子文件夹里先退回上一级目录，在「下载」或「设置」标签页先切回「解析」首页；只有在解析首页空闲时继续滑返回，才会提示「再按一次退出糯糯」，2 秒内再滑一次才退出，不会再毫无提示地被直接退出。正在下载的任务在后台照常跑，不受影响。",
+                text = "· 更新检测：默认每次打开软件自动检查一次 GitHub 上 Moirania/nuonuo-parse 的最新 Release。有新版本时首页顶部会出现「发现新版本」横幅，点进去看更新内容，下载时核对 GitHub SHA-256 和签名证书一致后才调起安装。GitHub 太慢可以点「镜像加速下载」；不想升级某个版本可以点「跳过此版本」。设置里可以关掉自动检查或随时手动检查。「更新内容」卡片支持 Markdown 渲染（标题、加粗、列表、代码块和链接按排版显示），不再是一整段纯文本。\n· 图标按钮规范：下载页右上角是三个 40dp 统一尺寸、严格居中的矢量图标按钮——全部暂停、全部继续、清空列表（红色删除图标），点按会弹确认框或底部提示；任务卡片尾部也是暂停/继续/重新下载与删除图标。首页「特色工具」右上角的 Cookie 导入（钥匙）、解析内核更新、检查应用更新同样改成了 36dp 圆角浅底图标按钮，不再用黄色文字胶囊。深色模式下 GitHub 和 X 的黑色图标会自动反白，不会黑成一团看不清。\n· 全面屏手势返回：从屏幕边缘往里滑返回时，软件会按轻重顺序处理——先关弹窗和全屏预览，多选时先退出多选，在网盘子文件夹里先退回上一级目录，在「下载」或「设置」标签页先切回「解析」首页；只有在解析首页空闲时继续滑返回，才会提示「再按一次退出糯糯」，2 秒内再滑一次才退出，不会再毫无提示地被直接退出。正在下载的任务在后台照常跑，不受影响。",
                 rules = listOf(
                     H("Moirania/nuonuo-parse", HighlightTone.BLUE),
                     H("发现新版本", HighlightTone.TEAL),
@@ -855,7 +868,7 @@ fun AboutDialog(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
                 Text("开源致谢", style = MiuixTheme.textStyles.subtitle)
                 HighlightedText(
-                    text = "· YunX（云析）— CYQawa：解析引擎、下载引擎、原版网盘/视频登录逻辑与界面源码（AGPL-3.0）。本软件的登录页与账号管理直接移植自 YunX 源码。\n· link-downloader — MoyerZhang-Claude：yt-dlp 通用引擎集成思路与平台参考（GPL-3.0）。\n· yt-dlp / yt-dlp-ejs：通用网站视频解析核心（Unlicense / MIT / ISC）。\n· Chaquopy 与 Python：在 Android 内运行 Python 3.13（MIT / PSF）。\n· Miuix — compose-miuix-ui contributors：HyperOS 风格界面组件库（Apache-2.0）。\n· Gopeed：引擎内集成的下载内核桥接。\n· Maple Mono CN — The Maple Mono Project Authors：界面默认等宽字体（SIL OFL 1.1，内置常用汉字子集以减小体积）。\n· Media3（ExoPlayer）：YunX 原版在线视频与音频流式预览播放器（Apache-2.0）。\n· Coil 3：预览页图片加载组件（Apache-2.0）。\n· multiplatform-markdown-renderer：GitHub README 与 Markdown 文本渲染（Apache-2.0）。\n· ZXing（Zebra Crossing）：二维码识别与二维码生成（Apache-2.0）。",
+                    text = "· YunX（云析）— CYQawa：解析引擎、下载引擎、原版网盘/视频登录逻辑与界面源码（AGPL-3.0）。本软件的登录页与账号管理直接移植自 YunX 源码。\n· link-downloader — MoyerZhang-Claude：yt-dlp 通用引擎集成思路与平台参考（GPL-3.0）。\n· yt-dlp / yt-dlp-ejs：通用网站视频解析核心（Unlicense / MIT / ISC）。\n· Chaquopy 与 Python：在 Android 内运行 Python 3.13（MIT / PSF）。\n· Miuix — compose-miuix-ui contributors：HyperOS 风格界面组件库（Apache-2.0）。\n· Gopeed：引擎内集成的下载内核桥接。\n· Maple Mono CN — The Maple Mono Project Authors：界面默认等宽字体（SIL OFL 1.1，内置常用汉字子集以减小体积）。\n· Media3（ExoPlayer）：YunX 原版在线视频与音频流式预览播放器（Apache-2.0）。\n· Coil 3：预览页图片加载组件（Apache-2.0）。\n· multiplatform-markdown-renderer：README、Markdown 文本预览与软件更新内容渲染（Apache-2.0）。\n· ZXing（Zebra Crossing）：二维码识别与二维码生成（Apache-2.0）。",
                     rules = listOf(
                         H("YunX（云析）", HighlightTone.PRIMARY),
                         H("直接移植自 YunX 源码", HighlightTone.TEAL),
@@ -877,7 +890,7 @@ fun AboutDialog(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
                 SectionTitle("功能与引擎架构一览")
                 HighlightedText(
-                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云、GitHub 与 CNB（cnb.cool，公开仓库）仓库，底层直接移植自 YunX（云析），文件夹浏览、多选、转存目录选择与图片/音视频/文本在线预览使用 YunX 原版界面源码。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
+                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云等网盘底层移植自 YunX（云析）；另支持 GitHub、CNB（cnb.cool，公开仓库）、Gitee（gitee.com，公开仓库）目录 / 文件 / Release 附件 / README 解析，以及城通网盘（ctfile.com）分享目录浏览与直链下载。设置页提供 GitHub / CNB / Gitee / 城通令牌登录入口，更新弹窗更新内容支持 Markdown 渲染。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
                     rules = listOf(
                         H("YunX（云析）", HighlightTone.PRIMARY),
                         H("原版界面源码", HighlightTone.TEAL),

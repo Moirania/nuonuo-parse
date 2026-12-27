@@ -54,6 +54,7 @@ data class CnbRepoSummary(
 
 class CnbApi(
     private val clientProvider: () -> OkHttpClient = { HttpClients.apiClient() },
+    private val tokenProvider: () -> String? = { null },
 ) {
     private val client get() = clientProvider()
 
@@ -92,6 +93,11 @@ class CnbApi(
             .url(url)
             .header("Accept", "application/json")
             .header("User-Agent", "NuoNuo-Android")
+            .apply {
+                tokenProvider()?.trim()?.takeIf { it.isNotBlank() }?.let {
+                    header("Authorization", "Bearer ${PlatformTokenStore.normalizeToken(it)}")
+                }
+            }
             .get()
             .build()
         client.newCall(req).execute().use { resp ->

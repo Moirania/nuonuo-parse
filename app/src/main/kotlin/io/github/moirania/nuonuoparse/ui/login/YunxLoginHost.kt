@@ -141,6 +141,7 @@ fun YunxLoginHost(target: LoginTarget, onClose: () -> Unit) {
             when (target) {
                 is LoginTarget.Netdisk -> NetdiskLoginHost(target, onClose)
                 is LoginTarget.Video -> VideoLoginHost(target, onClose)
+                is LoginTarget.Token -> TokenLoginHost(target, onClose)
             }
             // 兜底 Snackbar 宿主：原版登录页内部会注册自己的宿主并自动置顶接管提示
             com.yunx.app.ui.GlobalSnackbarHost()

@@ -62,6 +62,17 @@ import com.yunx.app.data.network.CnbApi
 import com.yunx.app.data.network.CnbLinkParser
 import com.yunx.app.data.network.CnbLinkType
 import com.yunx.app.data.network.CnbRelease
+import com.yunx.app.data.network.CtfileApi
+import com.yunx.app.data.network.CtfileItem
+import com.yunx.app.data.network.CtfileLink
+import com.yunx.app.data.network.CtfileLinkParser
+import com.yunx.app.data.network.GiteeApi
+import com.yunx.app.data.network.GiteeLinkParser
+import com.yunx.app.data.network.GiteeLinkType
+import com.yunx.app.data.network.GiteeRelease
+import com.yunx.app.data.network.GiteeReleaseAsset
+import com.yunx.app.data.network.GiteeRepoSummary
+import com.yunx.app.data.network.PlatformTokenStore
 import com.yunx.app.data.network.CnbRepoSummary
 import com.yunx.app.data.network.GitHubCommitDateCache
 import com.yunx.app.data.network.GitHubResponseCache
@@ -237,7 +248,10 @@ class ResolveViewModel(
      */
     private val videoParseRepository: VideoParseRepository? = null,
     /** Successful parse summaries are stored locally; null keeps legacy test callers compatible. */
-    private val historyDao: HistoryDao? = null
+    private val historyDao: HistoryDao? = null,
+    private val cnbApi: CnbApi = CnbApi(),
+    private val giteeApi: GiteeApi = GiteeApi(),
+    private val ctfileApi: CtfileApi = CtfileApi(),
 ) : ViewModel() {
 
     var uiState by mutableStateOf<ResolveUiState>(ResolveUiState.Idle)
@@ -632,6 +646,14 @@ class ResolveViewModel(
             batchCnbDownload(files)
             return
         }
+        if (currentPlatform == SharePlatform.GITEE) {
+            batchGiteeDownload(files)
+            return
+        }
+        if (currentPlatform == SharePlatform.CTFILE) {
+            batchCtfileDownload(files)
+            return
+        }
         val s = session ?: return
         viewModelScope.launch {
             isBatchWorking = true
@@ -874,7 +896,6 @@ class ResolveViewModel(
     // ---------- GitHub 平台状态 ----------
 
     /** 当前浏览的 GitHub 仓库（仓库根目录/代码/Releases 时非空） */
-    private val cnbApi: CnbApi = CnbApi()
     private var currentCnbRepoPath: String? = null
     private var currentCnbBranch: String = "main"
     private val currentCnbReleases = mutableListOf<CnbRelease>()
@@ -926,7 +947,7 @@ class ResolveViewModel(
 
     /** 代码仓库浏览平台（GitHub / CNB）：UI 据此显示 README、Releases 徽章与下拉刷新 */
     val isRepoBrowsePlatform: Boolean
-        get() = currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB
+        get() = currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB || currentPlatform == SharePlatform.GITEE
 
     /**
      * 当前是否停在某个仓库的首页（仓库根目录）：fid 为 `github:root`（链接直达 / 跳上游仓库）
@@ -938,7 +959,9 @@ class ResolveViewModel(
         get() = (isGitHubPlatform &&
             (currentDirFid == "github:root" || currentDirFid.startsWith("github:repo:"))) ||
             (currentPlatform == SharePlatform.CNB &&
-                (currentDirFid == "cnb:root" || currentDirFid.startsWith("cnb:openrepo:")))
+                (currentDirFid == "cnb:root" || currentDirFid.startsWith("cnb:openrepo:"))) ||
+            (currentPlatform == SharePlatform.GITEE &&
+                (currentDirFid == "gt:root" || currentDirFid.startsWith("gt:openrepo:")))
 
     /** GitHub 下拉刷新指示器状态 */
     var githubRefreshing by mutableStateOf(false)
@@ -950,6 +973,19 @@ class ResolveViewModel(
      * Releases→重新分页、账号→重新拉仓库列表；失败保持现有数据不崩。非 GitHub 平台忽略。
      */
     fun refreshGitHubCurrentNode() {
+        if (currentPlatform == SharePlatform.GITEE) {
+            if (githubRefreshing) return
+            giteeApi.clearCache()
+            viewModelScope.launch {
+                githubRefreshing = true
+                try {
+                    loadGiteeDir(currentDirFid)
+                } finally {
+                    githubRefreshing = false
+                }
+            }
+            return
+        }
         if (currentPlatform == SharePlatform.CNB) {
             if (githubRefreshing) return
             cnbApi.clearCache()
@@ -1006,11 +1042,23 @@ class ResolveViewModel(
     }
 
     /** README 渲染用：当前仓库 owner（账号/组织浏览或无仓库时为 null） */
-    val githubRepoOwner: String? get() = if (currentPlatform == SharePlatform.CNB) currentCnbRepoPath else currentGitHubRepo?.owner
+    val githubRepoOwner: String? get() = when (currentPlatform) {
+        SharePlatform.CNB -> currentCnbRepoPath
+        SharePlatform.GITEE -> currentGiteeRepoPath
+        else -> currentGitHubRepo?.owner
+    }
     /** README 渲染用：当前仓库名 */
-    val githubRepoName: String? get() = if (currentPlatform == SharePlatform.CNB) "cnb" else currentGitHubRepo?.name
+    val githubRepoName: String? get() = when (currentPlatform) {
+        SharePlatform.CNB -> "cnb"
+        SharePlatform.GITEE -> currentGiteeRepoPath?.substringAfterLast('/').orEmpty().ifBlank { "gitee" }
+        else -> currentGitHubRepo?.name
+    }
     /** README 渲染用：默认分支（用于相对链接补全） */
-    val githubDefaultBranch: String? get() = if (currentPlatform == SharePlatform.CNB) currentCnbBranch else currentGitHubRepo?.defaultBranch
+    val githubDefaultBranch: String? get() = when (currentPlatform) {
+        SharePlatform.CNB -> currentCnbBranch
+        SharePlatform.GITEE -> currentGiteeBranch
+        else -> currentGitHubRepo?.defaultBranch
+    }
 
     /** 当前平台凭证（夸克/UC/百度/139/115 用 cookie，迅雷/123 用 access_token；GitHub 无需凭证） */
     private suspend fun currentCredential(): String? = when (currentPlatform) {
@@ -1023,7 +1071,7 @@ class ResolveViewModel(
         SharePlatform.GUANGYA -> guangyaAccountRepository.ensureAccessToken()
         SharePlatform.ILANZOU -> ilanzouAccountRepository.getAccount()?.appToken
         SharePlatform.LANZOU -> lanzouAccountRepository.getAccount()?.cookie
-        SharePlatform.GITHUB, SharePlatform.CNB -> null
+        SharePlatform.GITHUB, SharePlatform.CNB, SharePlatform.GITEE, SharePlatform.CTFILE -> null
         else -> accountRepository.getAccount()?.cookie
     }
 
@@ -1111,6 +1159,8 @@ class ResolveViewModel(
         SharePlatform.LANZOU -> ""
         SharePlatform.GITHUB -> "github:root"
         SharePlatform.CNB -> "cnb:root"
+        SharePlatform.GITEE -> "gt:root"
+        SharePlatform.CTFILE -> "ct:root"
         else -> QuarkConstants.DEFAULT_PDIR_FID
     }
 
@@ -1126,6 +1176,8 @@ class ResolveViewModel(
         SharePlatform.LANZOU -> AppStrings.get(R.string.rs_platform_lanzou)
         SharePlatform.GITHUB -> "GitHub"
         SharePlatform.CNB -> "CNB"
+        SharePlatform.GITEE -> "Gitee"
+        SharePlatform.CTFILE -> "城通网盘"
         else -> AppStrings.get(R.string.rs_platform_quark)
     }
 
@@ -1382,6 +1434,16 @@ class ResolveViewModel(
             startCnbResolve(cnb)
             return
         }
+        val gitee = GiteeLinkParser.parse(link)
+        if (gitee != null) {
+            startGiteeResolve(gitee)
+            return
+        }
+        val ctfile = CtfileLinkParser.parse(link, pwd)
+        if (ctfile != null) {
+            startCtfileResolve(ctfile)
+            return
+        }
         viewModelScope.launch {
             uiState = ResolveUiState.Loading
             // 口令兜底（既不是分享链接、也不是 GitHub 链接）：
@@ -1480,7 +1542,8 @@ class ResolveViewModel(
     fun startUpdateDownload(link: String) {
         updateFallbackToResolve = false
         viewModelScope.launch {
-            if (GitHubLinkParser.parse(link) != null || CnbLinkParser.parse(link) != null) {
+            if (GitHubLinkParser.parse(link) != null || CnbLinkParser.parse(link) != null ||
+                GiteeLinkParser.parse(link) != null || CtfileLinkParser.parse(link) != null) {
                 fallbackToResolve(link, null)
                 return@launch
             }
@@ -2031,6 +2094,33 @@ class ResolveViewModel(
             }
             return
         }
+        if (currentPlatform == SharePlatform.GITEE) {
+            if (file.fid.startsWith("gt:more_")) {
+                viewModelScope.launch {
+                    uiState = ResolveUiState.Loading
+                    loadGiteeDir(file.fid)
+                }
+                return
+            }
+            dirStack.addLast(currentDirFid)
+            pathNames = pathNames + file.fname
+            currentDirFid = file.fid
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadGiteeDir(file.fid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CTFILE) {
+            dirStack.addLast(currentDirFid)
+            pathNames = pathNames + file.fname
+            currentDirFid = file.fid
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCtDirByFid(file.fid)
+            }
+            return
+        }
         val s = session ?: return
         dirStack.addLast(currentDirFid)
         pathNames = pathNames + file.fname
@@ -2063,6 +2153,26 @@ class ResolveViewModel(
             viewModelScope.launch {
                 uiState = ResolveUiState.Loading
                 loadCnbDir(currentDirFid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.GITEE) {
+            if (dirStack.isEmpty()) return
+            currentDirFid = dirStack.removeLast()
+            pathNames = pathNames.dropLast(1)
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadGiteeDir(currentDirFid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CTFILE) {
+            if (dirStack.isEmpty()) return
+            currentDirFid = dirStack.removeLast()
+            pathNames = pathNames.dropLast(1)
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCtDirByFid(currentDirFid)
             }
             return
         }
@@ -2536,6 +2646,635 @@ class ResolveViewModel(
         }
     }
 
+    // ---------- Gitee（gitee.com）仓库浏览与下载 ----------
+
+    private var currentGiteeRepoPath: String? = null
+    private var currentGiteeBranch: String = "master"
+    private val currentGiteeReleases = mutableListOf<GiteeRelease>()
+    private var currentGiteeAssetList: List<GiteeReleaseAsset> = emptyList()
+    private var currentGiteeUser: String? = null
+    private val currentGiteeUserRepos = mutableListOf<GiteeRepoSummary>()
+    private var currentGiteeUserHasMore: Boolean = false
+
+    private fun gtEncode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
+    private fun gtDecode(s: String): String = java.net.URLDecoder.decode(s, "UTF-8")
+
+    private val giteeDownloadHeaders: Map<String, String>
+        get() = mapOf("User-Agent" to GiteeApi.DESKTOP_UA)
+
+    private fun resetRepoAndCtState() {
+        currentGitHubRepo = null
+        currentGitHubOwner = null
+        currentGitHubReleases.clear()
+        currentGitHubRepos.clear()
+        githubParentFullName = null
+        githubBadges = emptyMap()
+        githubReadme = null
+        currentCnbRepoPath = null
+        currentCnbReleases.clear()
+        currentCnbAssetList = emptyList()
+        currentCnbGroupSlug = null
+        currentCnbGroupRepos.clear()
+        currentGiteeRepoPath = null
+        currentGiteeReleases.clear()
+        currentGiteeAssetList = emptyList()
+        currentGiteeUser = null
+        currentGiteeUserRepos.clear()
+        currentGiteeUserHasMore = false
+        currentCtLink = null
+        ctFileItems.clear()
+        ctFolderIds.clear()
+        ctItemSeq = 0
+    }
+
+    private fun saveGiteeHistory(link: String, title: String, identity: String) {
+        saveHistory(
+            HistoryEntity(
+                id = historyId(HistoryEntity.SOURCE_GITHUB, SharePlatform.GITEE.name, identity),
+                sourceType = HistoryEntity.SOURCE_GITHUB,
+                platform = SharePlatform.GITEE.name,
+                link = link,
+                title = title,
+                detail = "Gitee",
+                lastResolvedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    fun startGiteeResolve(linkType: GiteeLinkType) {
+        currentPlatform = SharePlatform.GITEE
+        isGuest = false
+        currentPwd = null
+        resetRepoAndCtState()
+        dirStack.clear()
+        pathNames = emptyList()
+        viewModelScope.launch {
+            uiState = ResolveUiState.Loading
+            when (linkType) {
+                is GiteeLinkType.DirectFile -> {
+                    currentLink = linkType.url
+                    session = ShareSession(shareId = "gitee:direct", stoken = "", title = linkType.fileName)
+                    downloadLink = DownloadLink(
+                        fid = "gt:direct",
+                        filename = linkType.fileName,
+                        downloadUrl = linkType.url,
+                        size = -1L,
+                        headers = giteeDownloadHeaders,
+                    )
+                    uiState = ResolveUiState.Idle
+                    saveGiteeHistory(linkType.url, linkType.fileName, "file:${linkType.url}")
+                }
+                is GiteeLinkType.Repository -> {
+                    val repoPath = linkType.repoPath
+                    val branch = linkType.ref?.takeIf { it.isNotBlank() } ?: giteeApi.getDefaultBranch(repoPath)
+                    if (branch == null) {
+                        uiState = ResolveUiState.Error("获取 Gitee 仓库信息失败：$repoPath（请确认仓库公开可访问，链接形如 https://gitee.com/用户名/仓库名）")
+                        return@launch
+                    }
+                    currentGiteeRepoPath = repoPath
+                    currentGiteeBranch = branch
+                    currentLink = "https://gitee.com/$repoPath"
+                    session = ShareSession(shareId = "gitee:$repoPath", stoken = "", title = repoPath)
+                    val sub = linkType.subPath.orEmpty().trim('/')
+                    if (sub.isNotEmpty()) {
+                        currentDirFid = "gt:dir:${gtEncode(sub)}"
+                        dirStack.addLast("gt:root")
+                        dirStack.addLast("gt:code")
+                        pathNames = listOf(AppStrings.get(R.string.rs_github_code)) + sub.split('/')
+                        loadGiteeCodeDir(sub)
+                    } else {
+                        currentDirFid = "gt:root"
+                        loadGiteeRoot()
+                    }
+                    saveGiteeHistory(currentLink.orEmpty(), repoPath, "repo:${repoPath.lowercase()}")
+                }
+                is GiteeLinkType.User -> {
+                    currentGiteeUser = linkType.username
+                    currentGiteeUserRepos.clear()
+                    currentGiteeUserHasMore = false
+                    currentLink = "https://gitee.com/${linkType.username}"
+                    session = ShareSession(shareId = "gitee:user:${linkType.username}", stoken = "", title = "${linkType.username}（Gitee）")
+                    currentDirFid = "gt:user"
+                    loadGiteeUserRepos(firstPage = true, page = 1)
+                    saveGiteeHistory(currentLink.orEmpty(), "${linkType.username}（Gitee）", "user:${linkType.username.lowercase()}")
+                }
+            }
+        }
+    }
+
+    private suspend fun loadGiteeDir(fid: String) {
+        when {
+            fid == "gt:root" -> loadGiteeRoot()
+            fid == "gt:code" -> loadGiteeCodeDir("")
+            fid.startsWith("gt:dir:") -> loadGiteeCodeDir(gtDecode(fid.removePrefix("gt:dir:")))
+            fid == "gt:releases" -> loadGiteeReleases(firstPage = true, page = 1)
+            fid.startsWith("gt:release:") -> loadGiteeReleaseAssets(gtDecode(fid.removePrefix("gt:release:")))
+            fid.startsWith("gt:more_rel:") -> {
+                val p = fid.removePrefix("gt:more_rel:").toIntOrNull() ?: return
+                loadGiteeReleases(firstPage = false, page = p)
+            }
+            fid == "gt:user" -> loadGiteeUserRepos(firstPage = true, page = 1)
+            fid.startsWith("gt:more_user:") -> {
+                val p = fid.removePrefix("gt:more_user:").toIntOrNull() ?: return
+                loadGiteeUserRepos(firstPage = false, page = p)
+            }
+            fid.startsWith("gt:openrepo:") -> {
+                val repoPath = gtDecode(fid.removePrefix("gt:openrepo:"))
+                val branch = giteeApi.getDefaultBranch(repoPath)
+                if (branch == null) {
+                    uiState = ResolveUiState.Error("打开 Gitee 仓库失败：$repoPath")
+                    return
+                }
+                currentGiteeRepoPath = repoPath
+                currentGiteeBranch = branch
+                currentGiteeReleases.clear()
+                githubReadme = null
+                currentLink = "https://gitee.com/$repoPath"
+                session = ShareSession(shareId = "gitee:$repoPath", stoken = "", title = repoPath)
+                currentDirFid = "gt:root"
+                loadGiteeRoot()
+            }
+            else -> uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_unknown_dir, fid))
+        }
+    }
+
+    private suspend fun loadGiteeRoot() {
+        val repoPath = currentGiteeRepoPath ?: return
+        val branch = currentGiteeBranch
+        githubBadges = emptyMap()
+        githubParentFullName = null
+        viewModelScope.launch {
+            githubReadme = giteeApi.getReadme(repoPath, branch)
+        }
+        val files = listOf(
+            ShareFile(fid = "gt:code", fname = AppStrings.get(R.string.rs_github_code), fsize = -1, isdir = true, pdirFid = "", fidToken = ""),
+            ShareFile(fid = "gt:releases", fname = "Releases", fsize = -1, isdir = true, pdirFid = "", fidToken = ""),
+        )
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadGiteeCodeDir(dirPath: String) {
+        val repoPath = currentGiteeRepoPath ?: return
+        val entries = giteeApi.listDir(repoPath, currentGiteeBranch, dirPath)
+        if (entries == null) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_github_load_dir_failed) + "：$repoPath")
+            return
+        }
+        githubBadges = emptyMap()
+        // 注意：Gitee 官方源码 zip 打包下载页带图形验证码，不放入无法直接下载的 zip 虚拟项
+        val files = entries.map { e ->
+            ShareFile(
+                fid = if (e.isDir) "gt:dir:${gtEncode(e.path)}" else "gt:file:${gtEncode(e.path)}",
+                fname = e.name,
+                fsize = e.size,
+                isdir = e.isDir,
+                pdirFid = "",
+                fidToken = "",
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadGiteeReleases(firstPage: Boolean, page: Int) {
+        val repoPath = currentGiteeRepoPath ?: return
+        if (firstPage) currentGiteeReleases.clear()
+        val relPage = giteeApi.getReleases(repoPath, page = page)
+        if (relPage == null && firstPage) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_github_load_releases_failed))
+            return
+        }
+        if (relPage != null) {
+            val seen = currentGiteeReleases.mapTo(HashSet()) { it.tagName }
+            currentGiteeReleases.addAll(relPage.items.filter { seen.add(it.tagName) })
+        }
+        val badgeMap = mutableMapOf<String, String>()
+        var latestMarked = false
+        for (rel in currentGiteeReleases) {
+            val fid = "gt:release:${gtEncode(rel.tagName)}"
+            when {
+                rel.draft -> badgeMap[fid] = AppStrings.get(R.string.rs_badge_draft)
+                rel.prerelease -> badgeMap[fid] = AppStrings.get(R.string.rs_badge_prerelease)
+                !latestMarked -> {
+                    badgeMap[fid] = AppStrings.get(R.string.rs_badge_latest)
+                    latestMarked = true
+                }
+            }
+        }
+        githubBadges = badgeMap
+        val files = currentGiteeReleases.map { rel ->
+            ShareFile(
+                fid = "gt:release:${gtEncode(rel.tagName)}",
+                fname = rel.tagName,
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = rel.publishedAt.orEmpty(),
+            )
+        }.toMutableList()
+        if (relPage?.hasMore == true) {
+            files.add(
+                ShareFile(
+                    fid = "gt:more_rel:${page + 1}",
+                    fname = AppStrings.get(R.string.rs_load_more),
+                    fsize = -1,
+                    isdir = true,
+                    pdirFid = "",
+                    fidToken = "",
+                )
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadGiteeReleaseAssets(tag: String) {
+        val rel = currentGiteeReleases.firstOrNull { it.tagName == tag }
+        if (rel == null) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_release_not_found, tag))
+            return
+        }
+        githubBadges = emptyMap()
+        currentGiteeAssetList = rel.assets
+        if (rel.assets.isEmpty()) {
+            SnackbarController.show("该 Release 没有上传可直链下载的附件（源码 zip 需网页图形验证码，不提供一键下载）")
+        }
+        val files = rel.assets.mapIndexed { index, a ->
+            ShareFile(
+                fid = "gt:asset:$index",
+                fname = a.name,
+                fsize = a.size,
+                isdir = false,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = rel.publishedAt.orEmpty(),
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadGiteeUserRepos(firstPage: Boolean, page: Int) {
+        val user = currentGiteeUser ?: return
+        if (firstPage) currentGiteeUserRepos.clear()
+        val res = giteeApi.getUserRepos(user, page = page)
+        if (res == null && firstPage) {
+            uiState = ResolveUiState.Error(
+                "获取 Gitee 用户仓库列表失败（匿名 api/v5 可能触发 IP 限流）。可在「设置 → 代码托管平台登录」配置 Gitee 私人令牌，或直接粘贴仓库链接 https://gitee.com/用户名/仓库名"
+            )
+            return
+        }
+        if (res != null) {
+            val seen = currentGiteeUserRepos.mapTo(HashSet()) { it.fullName }
+            currentGiteeUserRepos.addAll(res.first.filter { seen.add(it.fullName) })
+            currentGiteeUserHasMore = res.second
+        } else {
+            currentGiteeUserHasMore = false
+        }
+        githubBadges = emptyMap()
+        val files = currentGiteeUserRepos.map { r ->
+            ShareFile(
+                fid = "gt:openrepo:${gtEncode(r.fullName)}",
+                fname = r.fullName,
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = r.pushedAt.orEmpty(),
+            )
+        }.toMutableList()
+        if (currentGiteeUserHasMore) {
+            files.add(
+                ShareFile(
+                    fid = "gt:more_user:${(currentGiteeUserRepos.size / 50) + 1}",
+                    fname = AppStrings.get(R.string.rs_load_more),
+                    fsize = -1,
+                    isdir = true,
+                    pdirFid = "",
+                    fidToken = "",
+                )
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private fun giteeUrlForFid(fid: String): String? {
+        val repoPath = currentGiteeRepoPath
+        return when {
+            fid.startsWith("gt:file:") && repoPath != null ->
+                GiteeApi.rawUrl(repoPath, currentGiteeBranch, gtDecode(fid.removePrefix("gt:file:")))
+            fid.startsWith("gt:asset:") -> {
+                val idx = fid.removePrefix("gt:asset:").toIntOrNull() ?: return null
+                currentGiteeAssetList.getOrNull(idx)?.downloadUrl
+            }
+            else -> null
+        }
+    }
+
+    private fun batchGiteeDownload(files: List<ShareFile>) {
+        viewModelScope.launch {
+            isBatchWorking = true
+            batchProgress = AppStrings.get(R.string.rs_collecting_files)
+            batchCancelRequested = false
+            try {
+                val repoPath = currentGiteeRepoPath
+                val branch = currentGiteeBranch
+                val tasks = mutableListOf<Triple<String, String, Long>>()
+                for (file in files) {
+                    if (batchCancelRequested) break
+                    when {
+                        file.fid.startsWith("gt:file:") || file.fid.startsWith("gt:asset:") -> {
+                            giteeUrlForFid(file.fid)?.let { url -> tasks.add(Triple(url, file.fname, file.fsize)) }
+                        }
+                        file.fid == "gt:code" || file.fid.startsWith("gt:dir:") -> {
+                            if (repoPath != null) {
+                                val dirPath = if (file.fid == "gt:code") "" else gtDecode(file.fid.removePrefix("gt:dir:"))
+                                collectGiteeFiles(repoPath, branch, dirPath, "", tasks, 0)
+                            }
+                        }
+                        file.fid.startsWith("gt:release:") -> {
+                            val tag = gtDecode(file.fid.removePrefix("gt:release:"))
+                            currentGiteeReleases.firstOrNull { it.tagName == tag }?.assets?.forEach { a ->
+                                tasks.add(Triple(a.downloadUrl, a.name, a.size))
+                            }
+                        }
+                        else -> {}
+                    }
+                }
+                if (tasks.isEmpty()) {
+                    downloadError = AppStrings.get(R.string.rs_no_downloadable)
+                    exitMultiSelect()
+                    return@launch
+                }
+                var okCount = 0
+                for ((index, t) in tasks.withIndex()) {
+                    if (batchCancelRequested) {
+                        downloadError = AppStrings.get(R.string.rs_download_interrupted)
+                        break
+                    }
+                    batchProgress = "${index + 1}/${tasks.size}"
+                    runCatching {
+                        downloadManager.enqueue(
+                            url = t.first,
+                            fileName = t.second,
+                            headers = giteeDownloadHeaders,
+                            size = t.third,
+                            platform = DownloadPlatform.GITHUB,
+                        )
+                        okCount++
+                    }
+                }
+                if (!batchCancelRequested) {
+                    downloadError = if (okCount > 0) AppStrings.get(R.string.rs_added_downloads, okCount) else AppStrings.get(R.string.rs_download_failed)
+                    if (okCount > 0) downloadStarted = true
+                }
+                exitMultiSelect()
+            } finally {
+                isBatchWorking = false
+                batchProgress = null
+                batchCancelRequested = false
+            }
+        }
+    }
+
+    private suspend fun collectGiteeFiles(
+        repoPath: String,
+        branch: String,
+        dirPath: String,
+        prefix: String,
+        result: MutableList<Triple<String, String, Long>>,
+        depth: Int,
+    ) {
+        if (depth > 10 || batchCancelRequested) return
+        val entries = giteeApi.listDir(repoPath, branch, dirPath) ?: return
+        for (e in entries) {
+            if (batchCancelRequested) return
+            val relName = if (prefix.isBlank()) e.name else "$prefix/${e.name}"
+            if (e.isDir) {
+                collectGiteeFiles(repoPath, branch, e.path, relName, result, depth + 1)
+            } else {
+                result.add(Triple(GiteeApi.rawUrl(repoPath, branch, e.path), relName, e.size))
+            }
+        }
+    }
+
+    // ---------- 城通网盘（ctfile.com）分享浏览与下载 ----------
+
+    private var currentCtLink: CtfileLink? = null
+    private val ctFileItems = mutableMapOf<String, CtfileItem>()
+    /** fid -> (folder_id, fk)，会话内保留，保证返回/面包屑任意层级都能准确重新列出 */
+    private val ctFolderIds = mutableMapOf<String, Pair<String, String>>()
+    private var ctItemSeq = 0
+    private val ctDownloadHeaders: Map<String, String>
+        get() = mapOf("User-Agent" to CtfileApi.BROWSER_UA)
+
+    private fun saveCtHistory(link: CtfileLink, title: String) {
+        saveHistory(
+            HistoryEntity(
+                id = historyId(HistoryEntity.SOURCE_DRIVE, SharePlatform.CTFILE.name, "${link.kind}:${link.id}"),
+                sourceType = HistoryEntity.SOURCE_DRIVE,
+                platform = SharePlatform.CTFILE.name,
+                link = link.originalUrl,
+                pwd = link.passcode,
+                title = title,
+                detail = "城通网盘",
+                lastResolvedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    fun startCtfileResolve(link: CtfileLink) {
+        currentPlatform = SharePlatform.CTFILE
+        isGuest = false
+        currentPwd = link.passcode.ifBlank { null }
+        resetRepoAndCtState()
+        currentCtLink = link
+        dirStack.clear()
+        pathNames = emptyList()
+        ctFolderIds["ct:root"] = link.initialFolderId to link.initialFolderKey
+        currentDirFid = "ct:root"
+        currentLink = link.originalUrl
+        viewModelScope.launch {
+            uiState = ResolveUiState.Loading
+            val resResult = ctfileApi.getResource(link, passcode = link.passcode)
+            val res = resResult.getOrElse { e ->
+                uiState = ResolveUiState.Error(e.message ?: "获取城通分享信息失败")
+                return@launch
+            }
+            val fileObj = res.file
+            val fileId: Any? = fileObj.opt("file_id")
+            if (link.kind == "file" && fileId != null && fileId != org.json.JSONObject.NULL) {
+                val name = ctfileApi.singleFileName(fileObj)
+                val size = ctfileApi.singleFileSize(fileObj)
+                val (of, vc) = ctfileApi.singleFileDescriptor(fileObj)
+                val item = CtfileItem(
+                    isFolder = false,
+                    name = name,
+                    size = size,
+                    folderId = link.initialFolderId,
+                    folderKey = link.initialFolderKey,
+                    childFolderId = null,
+                    childFolderKey = null,
+                    originalFile = of,
+                    verifycode = vc,
+                )
+                val fid = "ct:file:${ctItemSeq++}"
+                ctFileItems[fid] = item
+                session = ShareSession(shareId = "ct:${link.id}", stoken = "", title = name)
+                uiState = ResolveUiState.Detail(session!!, listOf(ShareFile(fid = fid, fname = name, fsize = size, isdir = false, pdirFid = "", fidToken = "")))
+                saveCtHistory(link, name)
+                return@launch
+            }
+            session = ShareSession(shareId = "ct:${link.id}", stoken = "", title = "城通分享")
+            loadCtDir(link.initialFolderId, link.initialFolderKey)
+            saveCtHistory(link, session?.title.orEmpty().ifBlank { "城通分享" })
+        }
+    }
+
+    private suspend fun loadCtDirByFid(fid: String) {
+        val ctx = ctFolderIds[fid]
+        if (ctx == null) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_unknown_dir, fid))
+            return
+        }
+        loadCtDir(ctx.first, ctx.second)
+    }
+
+    private suspend fun loadCtDir(folderId: String, folderKey: String) {
+        val link = currentCtLink ?: return
+        val listing = ctfileApi.listFolder(link, folderId, folderKey, passcode = link.passcode).getOrElse { e ->
+            uiState = ResolveUiState.Error(e.message ?: "获取城通目录列表失败")
+            return
+        }
+        githubBadges = emptyMap()
+        val rows = listing.items.map { item ->
+            val fid = if (item.isFolder) "ct:dir:${ctItemSeq++}" else "ct:file:${ctItemSeq++}"
+            if (item.isFolder) {
+                ctFolderIds[fid] = (item.childFolderId ?: "0") to (item.childFolderKey.orEmpty())
+            } else {
+                ctFileItems[fid] = item
+            }
+            ShareFile(
+                fid = fid,
+                fname = item.name,
+                fsize = item.size,
+                isdir = item.isFolder,
+                pdirFid = "",
+                fidToken = "",
+            )
+        }
+        val s = session ?: ShareSession(shareId = "ct:${link.id}", stoken = "", title = "城通分享").also { session = it }
+        uiState = ResolveUiState.Detail(s, rows)
+    }
+
+    private suspend fun resolveCtDownload(item: CtfileItem): Result<com.yunx.app.data.network.CtfileDownload> {
+        val link = currentCtLink ?: return Result.failure(IllegalStateException("城通会话已失效，请重新解析"))
+        val of = item.originalFile ?: return Result.failure(IllegalStateException("城通文件缺少取链参数"))
+        return ctfileApi.fetchDownload(
+            link = link,
+            folderId = item.folderId,
+            folderKey = item.folderKey,
+            passcode = link.passcode,
+            originalFile = of,
+            verifycode = item.verifycode,
+            fallbackName = item.name,
+            fallbackSize = item.size,
+        ).onSuccess { dl -> viewModelScope.launch { ctfileApi.reportAuditStart(dl) } }
+    }
+
+    private fun batchCtfileDownload(files: List<ShareFile>) {
+        val link = currentCtLink
+        if (link == null) {
+            downloadError = "城通会话已失效，请重新解析"
+            return
+        }
+        viewModelScope.launch {
+            isBatchWorking = true
+            batchProgress = AppStrings.get(R.string.rs_collecting_files)
+            batchCancelRequested = false
+            try {
+                val targets = mutableListOf<Pair<CtfileItem, String>>()
+                for (file in files) {
+                    if (batchCancelRequested) break
+                    if (!file.isdir) {
+                        ctFileItems[file.fid]?.let { targets.add(it to "") }
+                    } else {
+                        val ctx = ctFolderIds[file.fid]
+                        if (ctx != null) {
+                            collectCtFolder(link, ctx.first, ctx.second, file.fname.replace('/', '_'), targets, 0)
+                        }
+                    }
+                }
+                if (targets.isEmpty()) {
+                    downloadError = if (batchCancelRequested) AppStrings.get(R.string.rs_download_interrupted) else AppStrings.get(R.string.rs_no_downloadable)
+                    exitMultiSelect()
+                    return@launch
+                }
+                var okCount = 0
+                var failCount = 0
+                var firstFailReason: String? = null
+                var interrupted = false
+                for ((index, pair) in targets.withIndex()) {
+                    if (batchCancelRequested) {
+                        interrupted = true
+                        downloadError = AppStrings.get(R.string.rs_download_interrupted)
+                        break
+                    }
+                    batchProgress = "${index + 1}/${targets.size}"
+                    val item = pair.first
+                    val fetched = resolveCtDownload(item)
+                    fetched.onSuccess { dl ->
+                        val targetName = if (pair.second.isBlank()) dl.fileName else "${pair.second}/${dl.fileName}"
+                        downloadManager.enqueue(
+                            url = dl.url,
+                            fileName = targetName,
+                            headers = ctDownloadHeaders,
+                            size = dl.size,
+                            platform = DownloadPlatform.CTFILE,
+                        )
+                        okCount++
+                    }.onFailure { e ->
+                        failCount++
+                        if (firstFailReason == null) firstFailReason = e.message
+                    }
+                }
+                if (!interrupted) {
+                    downloadError = when {
+                        failCount == 0 -> AppStrings.get(R.string.rs_added_downloads, okCount)
+                        else -> AppStrings.get(R.string.rs_added_downloads, okCount) +
+                            if (firstFailReason != null) "；部分失败（$failCount）：$firstFailReason" else "；失败 $failCount 个"
+                    }
+                    if (okCount > 0) downloadStarted = true
+                }
+                exitMultiSelect()
+            } finally {
+                isBatchWorking = false
+                batchProgress = null
+                batchCancelRequested = false
+            }
+        }
+    }
+
+    private suspend fun collectCtFolder(
+        link: CtfileLink,
+        folderId: String,
+        folderKey: String,
+        prefix: String,
+        out: MutableList<Pair<CtfileItem, String>>,
+        depth: Int,
+    ) {
+        if (depth > 10 || batchCancelRequested) return
+        val items = ctfileApi.listFolder(link, folderId, folderKey, passcode = link.passcode).getOrNull()?.items ?: return
+        for (item in items) {
+            if (batchCancelRequested) return
+            val cleanName = item.name.replace('/', '_').replace('\\', '_').ifBlank { "folder" }
+            if (item.isFolder) {
+                val nextPrefix = if (prefix.isBlank()) cleanName else "$prefix/$cleanName"
+                collectCtFolder(link, item.childFolderId ?: "0", item.childFolderKey.orEmpty(), nextPrefix, out, depth + 1)
+            } else {
+                out.add(item to prefix)
+            }
+        }
+    }
+
     fun backToInput() {
         session = null
         downloadLink = null
@@ -2554,6 +3293,7 @@ class ResolveViewModel(
         currentCnbReleases.clear()
         currentCnbGroupSlug = null
         currentCnbGroupRepos.clear()
+        resetRepoAndCtState()
         isGuest = false
         uiState = ResolveUiState.Idle
     }
@@ -2604,6 +3344,20 @@ class ResolveViewModel(
             viewModelScope.launch {
                 uiState = ResolveUiState.Loading
                 loadCnbDir(currentDirFid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.GITEE) {
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadGiteeDir(currentDirFid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CTFILE) {
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCtDirByFid(currentDirFid)
             }
             return
         }
@@ -2700,6 +3454,59 @@ class ResolveViewModel(
             }
             return
         }
+        if (currentPlatform == SharePlatform.GITEE) {
+            viewModelScope.launch {
+                downloadLink = null
+                downloadError = null
+                isFetchingDownloadLink = true
+                try {
+                    val url = giteeUrlForFid(file.fid)
+                    if (url == null) {
+                        downloadError = AppStrings.get(R.string.rs_cannot_get_link)
+                    } else {
+                        downloadLink = DownloadLink(
+                            fid = file.fid,
+                            filename = file.fname,
+                            downloadUrl = url,
+                            size = file.fsize,
+                            headers = giteeDownloadHeaders,
+                        )
+                    }
+                } finally {
+                    isFetchingDownloadLink = false
+                }
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CTFILE) {
+            viewModelScope.launch {
+                downloadLink = null
+                downloadError = null
+                isFetchingDownloadLink = true
+                try {
+                    val item = ctFileItems[file.fid]
+                    if (item == null) {
+                        downloadError = AppStrings.get(R.string.rs_cannot_get_link)
+                    } else {
+                        resolveCtDownload(item)
+                            .onSuccess { dl ->
+                                downloadLink = DownloadLink(
+                                    fid = file.fid,
+                                    filename = dl.fileName.ifBlank { file.fname },
+                                    downloadUrl = dl.url,
+                                    size = dl.size,
+                                    headers = ctDownloadHeaders,
+                                )
+                                SnackbarController.show("城通直链获取成功；免费通道下载速度由城通官方策略决定")
+                            }
+                            .onFailure { e -> downloadError = e.message ?: AppStrings.get(R.string.rs_cannot_get_link) }
+                    }
+                } finally {
+                    isFetchingDownloadLink = false
+                }
+            }
+            return
+        }
         viewModelScope.launch {
             downloadLink = null
             downloadError = null
@@ -2774,7 +3581,8 @@ class ResolveViewModel(
      * GitHub 的「直链」是按仓库路径构造出来的下载地址，属于仓库浏览流程，不提供在线预览。
      */
     fun openPreview(file: ShareFile) {
-        if (currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB) return
+        if (currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB ||
+            currentPlatform == SharePlatform.GITEE || currentPlatform == SharePlatform.CTFILE) return
         // 入口可见性已由 PreviewTypes 判断，这里再挡一次：不可预览的类型（压缩包/未知）不进取链流程
         val kind = PreviewTypes.kindOf(file.fname) ?: return
         val title = file.fname.ifBlank { AppStrings.get(R.string.rs_online_preview) }
@@ -3078,6 +3886,30 @@ class ResolveViewModel(
                 downloadStarted = true
                 return@launch
             }
+            // Gitee：raw / Release 附件官方直链，不套 GitHub 镜像前缀
+            if (currentPlatform == SharePlatform.GITEE) {
+                downloadManager.enqueue(
+                    url = link.downloadUrl,
+                    fileName = link.filename,
+                    headers = link.headers.ifEmpty { giteeDownloadHeaders },
+                    size = link.size,
+                    platform = DownloadPlatform.GITHUB,
+                )
+                downloadStarted = true
+                return@launch
+            }
+            // 城通：签名 CDN 直链必须带取链一致的浏览器 UA，且连接数已限制为 <=2
+            if (currentPlatform == SharePlatform.CTFILE) {
+                downloadManager.enqueue(
+                    url = link.downloadUrl,
+                    fileName = link.filename,
+                    headers = link.headers.ifEmpty { ctDownloadHeaders },
+                    size = link.size,
+                    platform = DownloadPlatform.CTFILE,
+                )
+                downloadStarted = true
+                return@launch
+            }
             // 游客模式：夸克/UC 的小文件直链不要求登录（link 里已带游客 __pugs）
             val credential = currentCredential().orEmpty()
             if (credential.isBlank() && !supportsGuestDownload()) {
@@ -3143,7 +3975,10 @@ class ResolveViewModel(
         private val batchFolderProvider: () -> Boolean = { true },
         /** 视频解析仓库；null 时视频解析不可用（入口自动回退网盘/GitHub 流程） */
         private val videoParseRepository: VideoParseRepository? = null,
-        private val historyDao: HistoryDao? = null
+        private val historyDao: HistoryDao? = null,
+        private val cnbApi: CnbApi = CnbApi(),
+        private val giteeApi: GiteeApi = GiteeApi(),
+        private val ctfileApi: CtfileApi = CtfileApi(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -3169,7 +4004,10 @@ class ResolveViewModel(
                 detailedNamingProvider,
                 batchFolderProvider,
                 videoParseRepository,
-                historyDao
+                historyDao,
+                cnbApi,
+                giteeApi,
+                ctfileApi,
             ) as T
         }
 
@@ -3243,6 +4081,9 @@ class ResolveViewModel(
 
                 val videoParseRepo = VideoParseRepository(VideoAccountRepository(db.videoAccountDao()), settings)
                 val githubApi = GitHubApi(tokenProvider = { com.yunx.app.data.network.GitHubTokenStore.getToken(appContext) })
+                val cnbApiWithToken = CnbApi(tokenProvider = { PlatformTokenStore.get(appContext, PlatformTokenStore.PLATFORM_CNB) })
+                val giteeApi = GiteeApi(tokenProvider = { PlatformTokenStore.get(appContext, PlatformTokenStore.PLATFORM_GITEE) })
+                val ctfileApi = CtfileApi(tokenProvider = { PlatformTokenStore.get(appContext, PlatformTokenStore.PLATFORM_CTFILE) })
 
                 return Factory(
                     accountRepository = quarkAccount,
@@ -3274,7 +4115,10 @@ class ResolveViewModel(
                     detailedNamingProvider = { settings.mediaNamingDetailed },
                     batchFolderProvider = { settings.batchDownloadFolderEnabled },
                     videoParseRepository = videoParseRepo,
-                    historyDao = db.historyDao()
+                    historyDao = db.historyDao(),
+                    cnbApi = cnbApiWithToken,
+                    giteeApi = giteeApi,
+                    ctfileApi = ctfileApi,
                 )
             }
         }

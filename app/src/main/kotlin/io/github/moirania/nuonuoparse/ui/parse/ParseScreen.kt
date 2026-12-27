@@ -64,6 +64,8 @@ import com.yunx.app.data.db.HistoryEntity
 import com.yunx.app.data.download.DownloadManagerHolder
 import com.yunx.app.data.network.CnbLinkParser
 import com.yunx.app.data.network.ShareLinkParser
+import com.yunx.app.data.network.GiteeLinkParser
+import com.yunx.app.data.network.CtfileLinkParser
 import com.yunx.app.data.network.SharePlatform
 import com.yunx.app.data.network.model.ShareFile
 import com.yunx.app.data.network.video.VideoMedia
@@ -177,6 +179,8 @@ fun ParseScreen(
     fun isYunxSupported(text: String): Boolean {
         if (ShareLinkParser.parse(text) != null) return true
         if (CnbLinkParser.parse(text) != null) return true
+        if (GiteeLinkParser.parse(text) != null) return true
+        if (CtfileLinkParser.parse(text) != null) return true
         if (runCatching { VideoLinkParser.parse(text) }.getOrNull() != null) return true
         return Regex("""https?://(?:www\.)?github\.com/[^\s]+""", RegexOption.IGNORE_CASE)
             .containsMatchIn(text)

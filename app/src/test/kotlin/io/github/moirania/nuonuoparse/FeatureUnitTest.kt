@@ -9,6 +9,8 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpFormat
 import io.github.moirania.nuonuoparse.util.CaptionCleaner
+import io.github.moirania.nuonuoparse.ui.login.toNetdiskLoginKey
+import io.github.moirania.nuonuoparse.util.ClipboardLinkDetector
 import io.github.moirania.nuonuoparse.util.CookieStore
 import io.github.moirania.nuonuoparse.util.DirectLinkHelper
 import io.github.moirania.nuonuoparse.util.SubtitleFormatter
@@ -218,5 +220,100 @@ class FeatureUnitTest {
         assertTrue(com.yunx.app.R.drawable.logo_instagram != 0)
         assertTrue(com.yunx.app.R.drawable.logo_cnb != 0)
         assertTrue(io.github.moirania.nuonuoparse.R.drawable.ic_qr_code != 0)
+    }
+
+    @Test
+    fun giteeLinkParserAndUrlBuildersWork() {
+        val repo = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/oschina/git-osc")
+        assertTrue(repo is com.yunx.app.data.network.GiteeLinkType.Repository)
+        assertEquals("oschina/git-osc", (repo as com.yunx.app.data.network.GiteeLinkType.Repository).repoPath)
+
+        val tree = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/oschina/git-osc/tree/master/src")
+        assertTrue(tree is com.yunx.app.data.network.GiteeLinkType.Repository)
+        val t = tree as com.yunx.app.data.network.GiteeLinkType.Repository
+        assertEquals("master", t.ref)
+        assertEquals("src", t.subPath)
+
+        val blob = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/oschina/git-osc/blob/master/a%20b.txt")
+        assertTrue(blob is com.yunx.app.data.network.GiteeLinkType.DirectFile)
+        assertEquals("a b.txt", (blob as com.yunx.app.data.network.GiteeLinkType.DirectFile).fileName)
+        assertEquals("https://gitee.com/oschina/git-osc/raw/master/a%20b.txt", blob.url)
+
+        val raw = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/a/b/raw/master/README.md")
+        assertTrue(raw is com.yunx.app.data.network.GiteeLinkType.DirectFile)
+
+        val rel = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/a/b/releases/download/4.0.0/app.deb")
+        assertTrue(rel is com.yunx.app.data.network.GiteeLinkType.DirectFile)
+        assertEquals("app.deb", (rel as com.yunx.app.data.network.GiteeLinkType.DirectFile).fileName)
+
+        val user = com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/oschina")
+        assertTrue(user is com.yunx.app.data.network.GiteeLinkType.User)
+        assertEquals("oschina", (user as com.yunx.app.data.network.GiteeLinkType.User).username)
+
+        assertEquals(null, com.yunx.app.data.network.GiteeLinkParser.parse("https://gitee.com/login"))
+        assertEquals(null, com.yunx.app.data.network.GiteeLinkParser.parse("https://github.com/a/b"))
+        assertEquals(null, com.yunx.app.data.network.GiteeLinkParser.parse("没有链接的文本"))
+
+        assertEquals(
+            "https://gitee.com/owner/repo/raw/master/%E7%9B%AE%E5%BD%95/%E4%B8%AD%E6%96%87%20a.txt",
+            com.yunx.app.data.network.GiteeApi.rawUrl("owner/repo", "master", "目录/中文 a.txt"),
+        )
+        assertEquals(
+            "https://gitee.com/owner/repo/releases/download/v1.0.0/app%20win.zip",
+            com.yunx.app.data.network.GiteeApi.releaseDownloadUrl("owner/repo", "v1.0.0", "app win.zip"),
+        )
+    }
+
+    @Test
+    fun ctfileLinkParserExtractsKindIdAndPasscode() {
+        val f = com.yunx.app.data.network.CtfileLinkParser.parse("https://url05.ctfile.com/f/13660405-17569923152821-f881e7?p=6770")
+        assertNotNull(f)
+        assertEquals("file", f!!.kind)
+        assertEquals("13660405-17569923152821-f881e7", f.id)
+        assertEquals("6770", f.passcode)
+        assertEquals("https://url05.ctfile.com", f.origin)
+
+        val d = com.yunx.app.data.network.CtfileLinkParser.parse("https://ctfile.gfdgdxi.top/d/31540479-61635610-54327c?p=2061")
+        assertNotNull(d)
+        assertEquals("dir", d!!.kind)
+        assertEquals("2061", d.passcode)
+
+        val textPass = com.yunx.app.data.network.CtfileLinkParser.parse(
+            "城通分享 https://url20.ctfile.com/l/123456-abcdef-123456 （访问密码：3389）",
+        )
+        assertNotNull(textPass)
+        assertEquals("list", textPass!!.kind)
+        assertEquals("3389", textPass.passcode)
+
+        val pwdArg = com.yunx.app.data.network.CtfileLinkParser.parse(
+            "https://www.ctfile.com/share/abcd-1234-efgh",
+            pwd = "pw99",
+        )
+        assertNotNull(pwdArg)
+        assertEquals("share", pwdArg!!.kind)
+        assertEquals("pw99", pwdArg.passcode)
+
+        val hashLink = com.yunx.app.data.network.CtfileLinkParser.parse("https://www.ctfile.com/#/s/abcd-1234-efgh?p=7788")
+        assertNotNull(hashLink)
+        assertEquals("share", hashLink!!.kind)
+        assertEquals("7788", hashLink.passcode)
+
+        assertEquals(null, com.yunx.app.data.network.CtfileLinkParser.parse("https://example.com/f/123-456"))
+        assertEquals(null, com.yunx.app.data.network.CtfileLinkParser.parse("https://www.ctfile.com/about"))
+    }
+
+    @Test
+    fun platformTokenStoreNormalizeAndMaskDoNotLeakSecret() {
+        assertEquals("abc.def-123", com.yunx.app.data.network.PlatformTokenStore.normalizeToken("  Bearer abc.def-123  "))
+        assertEquals("tok_123", com.yunx.app.data.network.PlatformTokenStore.normalizeToken("token tok_123"))
+        assertEquals("", com.yunx.app.data.network.PlatformTokenStore.maskToken(""))
+        val masked = com.yunx.app.data.network.PlatformTokenStore.maskToken("ghp_1234567890abcdefghij")
+        assertTrue(masked.contains("****"))
+        assertFalse(masked.contains("1234567890"))
+        assertEquals(null, com.yunx.app.data.network.SharePlatform.GITEE.toNetdiskLoginKey())
+        assertEquals(null, com.yunx.app.data.network.SharePlatform.CTFILE.toNetdiskLoginKey())
+        assertEquals(4, io.github.moirania.nuonuoparse.ui.login.TokenLoginItems.size)
+        assertTrue(ClipboardLinkDetector.extract("https://gitee.com/a/b")!!.platformLabel == "Gitee")
+        assertEquals("城通网盘", ClipboardLinkDetector.extract("https://url05.ctfile.com/f/1-2-abc?p=1")!!.platformLabel)
     }
 }

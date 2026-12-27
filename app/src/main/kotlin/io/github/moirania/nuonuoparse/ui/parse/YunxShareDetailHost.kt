@@ -259,10 +259,11 @@ fun YunxShareDetailHost(
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     val isCnb = viewModel.sharePlatform == com.yunx.app.data.network.SharePlatform.CNB
-                                    val processed = remember(md, owner, repo, branch, isCnb) {
-                                        preprocessReadme(md, owner, repo, branch, isCnb)
+                                    val isGitee = viewModel.sharePlatform == com.yunx.app.data.network.SharePlatform.GITEE
+                                    val processed = remember(md, owner, repo, branch, isCnb, isGitee) {
+                                        preprocessReadme(md, owner, repo, branch, isCnb, isGitee)
                                     }
-                                    GitHubMarkdownImageTransformer.mirrorPrefix = if (isCnb) {
+                                    GitHubMarkdownImageTransformer.mirrorPrefix = if (isCnb || isGitee) {
                                         null
                                     } else {
                                         remember {
@@ -363,10 +364,18 @@ private fun GitHubDetailBadge(label: String) {
     }
 }
 
-private fun preprocessReadme(md: String, owner: String, repo: String, branch: String, isCnb: Boolean = false): String {
-    // CNB 时 owner 参数传入完整 repoPath（可含多级组织）
-    val blobBase = if (isCnb) "https://cnb.cool/$owner/-/blob/$branch/" else "https://github.com/$owner/$repo/blob/$branch/"
-    val rawBase = if (isCnb) "https://cnb.cool/$owner/-/git/raw/$branch/" else "https://raw.githubusercontent.com/$owner/$repo/$branch/"
+private fun preprocessReadme(md: String, owner: String, repo: String, branch: String, isCnb: Boolean = false, isGitee: Boolean = false): String {
+    // CNB / Gitee 时 owner 参数传入完整 repoPath（可含多级组织）
+    val blobBase = when {
+        isCnb -> "https://cnb.cool/$owner/-/blob/$branch/"
+        isGitee -> "https://gitee.com/$owner/blob/$branch/"
+        else -> "https://github.com/$owner/$repo/blob/$branch/"
+    }
+    val rawBase = when {
+        isCnb -> "https://cnb.cool/$owner/-/git/raw/$branch/"
+        isGitee -> "https://gitee.com/$owner/raw/$branch/"
+        else -> "https://raw.githubusercontent.com/$owner/$repo/$branch/"
+    }
     var out = Regex("""!\[([^]]*)]\(([^)]+)\)""").replace(md) { m ->
         val alt = m.groupValues[1]
         val url = m.groupValues[2].trim()

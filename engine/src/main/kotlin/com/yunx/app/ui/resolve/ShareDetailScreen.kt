@@ -638,7 +638,8 @@ fun ShareDetailScreen(
             },
             // 在线预览：仅「可预览类型且非目录」才给入口 —— 可见性统一由 PreviewTypes 判断
             // （压缩包/安装包/未知类型返回 null 不显示，避免点了必然失败的菜单项）
-            onPreview = if (!file.isdir && PreviewTypes.kindOf(file.fname) != null) {
+            onPreview = if (!file.isdir && PreviewTypes.kindOf(file.fname) != null &&
+                viewModel.sharePlatform !in setOf(SharePlatform.GITHUB, SharePlatform.CNB, SharePlatform.GITEE, SharePlatform.CTFILE)) {
                 {
                     actionFile = null
                     viewModel.openPreview(file)

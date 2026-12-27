@@ -62,6 +62,8 @@ fun SharePlatform.logoRes(): Int = when (this) {
     SharePlatform.LANZOU -> R.drawable.logo_lanzou
     SharePlatform.GITHUB -> R.drawable.logo_github
     SharePlatform.CNB -> R.drawable.logo_cnb
+    SharePlatform.GITEE -> R.drawable.logo_gitee
+    SharePlatform.CTFILE -> R.drawable.logo_ctfile
 }
 
 @DrawableRes
