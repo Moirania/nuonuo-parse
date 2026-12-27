@@ -1,0 +1,336 @@
+/*
+ * 糯糯（NuoNuo）- 基于 YunX（云析）引擎的衍生作品
+ * Copyright (C) 2026 CYQawa（YunX）；修改部分 Copyright (C) 2026 Moirania
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package io.github.moirania.nuonuoparse.ui.downloads
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.yunx.app.data.db.DownloadTaskEntity
+import com.yunx.app.data.download.DownloadStats
+import com.yunx.app.ui.viewmodel.DownloadViewModel
+import io.github.moirania.nuonuoparse.ui.components.formatDuration
+import io.github.moirania.nuonuoparse.ui.components.formatSize
+import io.github.moirania.nuonuoparse.ui.components.formatSpeed
+import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun DownloadsScreen(viewModel: DownloadViewModel) {
+    val tasks by viewModel.tasks.collectAsState()
+    val stats by viewModel.stats.collectAsState()
+    val scrollBehavior = MiuixScrollBehavior()
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    val activeCount = tasks.count {
+        it.status == DownloadTaskEntity.STATUS_DOWNLOADING ||
+            it.status == DownloadTaskEntity.STATUS_PENDING ||
+            it.status == DownloadTaskEntity.STATUS_PAUSED
+    }
+    val completedCount = tasks.count { it.status == DownloadTaskEntity.STATUS_COMPLETED }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface),
+    ) {
+        TopAppBar(
+            title = "下载",
+            largeTitle = "下载",
+            subtitle = if (tasks.isEmpty()) "下载任务会出现在这里" else "进行中 $activeCount · 已完成 $completedCount",
+            scrollBehavior = scrollBehavior,
+            actions = {
+                if (tasks.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.pauseAll() }) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Pause),
+                            contentDescription = "全部暂停",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    IconButton(onClick = { viewModel.resumeAll() }) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Play),
+                            contentDescription = "全部继续",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    IconButton(onClick = { showClearConfirm = true }) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Delete),
+                            contentDescription = "清空列表",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            },
+        )
+
+        if (tasks.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(22.dp),
+                ) {
+                    Icon(
+                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Download),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .align(Alignment.CenterHorizontally),
+                        tint = MiuixTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "还没有下载任务",
+                        style = MiuixTheme.textStyles.title4,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "去「解析」页粘贴一个链接，解析完点下载，进度就会出现在这里。",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(bottom = 20.dp),
+            ) {
+                item { SmallTitle(text = "任务列表") }
+                items(tasks, key = { it.id }) { task ->
+                    TaskCard(
+                        task = task,
+                        stats = stats[task.id],
+                        onPause = { viewModel.pause(task.id) },
+                        onResume = { viewModel.resume(task.id) },
+                        onRemove = { viewModel.remove(task.id) },
+                        onRedownload = { viewModel.redownload(task) },
+                    )
+                }
+            }
+        }
+    }
+
+    OverlayDialog(
+        show = showClearConfirm,
+        title = "清空下载列表",
+        summary = "只会移除列表里的任务记录，已经下载好的文件不会被删除。正在下载的任务会被停止。",
+        onDismissRequest = { showClearConfirm = false },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                text = "取消",
+                onClick = { showClearConfirm = false },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            Button(
+                onClick = {
+                    viewModel.removeAll(deleteLocal = false)
+                    showClearConfirm = false
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("清空", style = MiuixTheme.textStyles.button)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskCard(
+    task: DownloadTaskEntity,
+    stats: DownloadStats?,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRemove: () -> Unit,
+    onRedownload: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 10.dp),
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = task.fileName.ifBlank { "未命名文件" },
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = statusLine(task, stats),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = when (task.status) {
+                        DownloadTaskEntity.STATUS_FAILED -> MiuixTheme.colorScheme.error
+                        DownloadTaskEntity.STATUS_COMPLETED -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        else -> MiuixTheme.colorScheme.onSurfaceSecondary
+                    },
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.size(8.dp))
+            when (task.status) {
+                DownloadTaskEntity.STATUS_DOWNLOADING,
+                DownloadTaskEntity.STATUS_PENDING,
+                -> {
+                    IconButton(onClick = onPause) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Pause),
+                            contentDescription = "暂停",
+                            modifier = Modifier.size(22.dp),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                DownloadTaskEntity.STATUS_PAUSED,
+                DownloadTaskEntity.STATUS_FAILED,
+                -> {
+                    IconButton(onClick = onResume) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Play),
+                            contentDescription = "继续",
+                            modifier = Modifier.size(22.dp),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                DownloadTaskEntity.STATUS_COMPLETED -> {
+                    IconButton(onClick = onRedownload) {
+                        Icon(
+                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Refresh),
+                            contentDescription = "重新下载",
+                            modifier = Modifier.size(22.dp),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Delete),
+                    contentDescription = "删除任务",
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            }
+        }
+
+        val active = task.status == DownloadTaskEntity.STATUS_DOWNLOADING ||
+            task.status == DownloadTaskEntity.STATUS_PAUSED ||
+            task.status == DownloadTaskEntity.STATUS_PENDING
+        if (active) {
+            val progress = if (task.totalSize > 0L) {
+                (task.downloadedSize.toFloat() / task.totalSize.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = progress,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private fun statusLine(task: DownloadTaskEntity, stats: DownloadStats?): String = when (task.status) {
+    DownloadTaskEntity.STATUS_PENDING -> buildString {
+        append("等待中")
+        if (task.totalSize > 0) append(" · ").append(formatSize(task.totalSize))
+    }
+
+    DownloadTaskEntity.STATUS_DOWNLOADING -> buildString {
+        append(formatSize(task.downloadedSize))
+        if (task.totalSize > 0) append(" / ").append(formatSize(task.totalSize))
+        stats?.let { s ->
+            if (s.mergePercent >= 0) {
+                append(" · 正在合并分片 ").append(s.mergePercent).append("%")
+            } else {
+                append(" · ").append(formatSpeed(s.speed))
+                if (s.remainMillis > 0) append(" · 剩余 ").append(formatDuration(s.remainMillis))
+                if (s.chunkCount > 0) append(" · ").append(s.chunkCount).append(" 线程")
+            }
+        }
+    }
+
+    DownloadTaskEntity.STATUS_PAUSED -> buildString {
+        append("已暂停 · ").append(formatSize(task.downloadedSize))
+        if (task.totalSize > 0) append(" / ").append(formatSize(task.totalSize))
+    }
+
+    DownloadTaskEntity.STATUS_COMPLETED -> buildString {
+        append("已完成 · ").append(formatSize(task.totalSize))
+        if (task.avgSpeed > 0) append(" · 平均 ").append(formatSpeed(task.avgSpeed))
+    }
+
+    DownloadTaskEntity.STATUS_FAILED -> "下载失败：" + task.errorMsg.ifBlank { "未知错误，可点继续重试" }
+
+    else -> DownloadTaskEntity.statusText(task.status)
+}

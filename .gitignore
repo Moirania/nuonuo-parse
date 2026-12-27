@@ -1,0 +1,33 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+!engine/libs/*.jar
+
+# Local configuration
+local.properties
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Signing
+*.jks
+*.keystore
+keystore.properties
+
+# System
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+signing/
+
+# Build outputs
+*.apk
+*.aab
