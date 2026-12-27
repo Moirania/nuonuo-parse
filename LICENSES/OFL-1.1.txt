@@ -1,3 +1,5 @@
+Copyright 2022 The Maple Mono Project Authors (https://github.com/subframe7536/maple-font)
+
 Copyright (c) <dates>, <Copyright Holder> (<URL|email>),
 with Reserved Font Name <Reserved Font Name>.
 Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>),

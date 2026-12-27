@@ -152,6 +152,8 @@ class AppSmokeTest {
             scrollTo("主题配色")
             clickText("主题配色")
             assertNotNull(composeRule.onAllNodesWithText("香蕉牛奶").fetchSemanticsNodes().firstOrNull())
+            assertNotNull(composeRule.onAllNodesWithText("落日珊瑚").fetchSemanticsNodes().firstOrNull())
+            assertNotNull(composeRule.onAllNodesWithText("摩卡可可").fetchSemanticsNodes().firstOrNull())
             assertNotNull(composeRule.onAllNodesWithText("樱花奶昔").fetchSemanticsNodes().firstOrNull())
             assertNotNull(composeRule.onAllNodesWithText("自定义主题").fetchSemanticsNodes().firstOrNull())
             assertNotNull(composeRule.onAllNodesWithText("导入主题图片").fetchSemanticsNodes().firstOrNull())
@@ -165,7 +167,7 @@ class AppSmokeTest {
             clickText("自定义字体")
             assertNotNull(composeRule.onAllNodesWithText("选择字体文件").fetchSemanticsNodes().firstOrNull())
             assertTrue(
-                composeRule.onAllNodesWithText("Sarasa Mono SC", substring = true)
+                composeRule.onAllNodesWithText("Maple Mono CN", substring = true)
                     .fetchSemanticsNodes().isNotEmpty(),
             )
             clickText("关闭")
@@ -246,8 +248,9 @@ class AppSmokeTest {
         if (exists("登录教程")) clickText("知道了")
         assertTrue(exists("保存"))
 
-        composeRule.onAllNodes(hasContentDescription("返回"))[0].performClick()
+        composeRule.onAllNodes(hasContentDescription("返回") and hasClickAction())[0].performClick()
         composeRule.waitForIdle()
+        scrollTo("夸克网盘")
         assertTrue(exists("夸克网盘"))
         assertFalse(exists("登录教程"))
     }
@@ -286,5 +289,95 @@ class AppSmokeTest {
         assertEquals("quark", com.yunx.app.data.network.SharePlatform.QUARK.toNetdiskLoginKey())
         assertEquals("pan123", com.yunx.app.data.network.SharePlatform.PAN123.toNetdiskLoginKey())
         assertEquals(null, com.yunx.app.data.network.SharePlatform.GITHUB.toNetdiskLoginKey())
+    }
+
+    @Test
+    fun homeShowsFeatureToolsAndDirectLinkDialog() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.getSharedPreferences("nuonuo_prefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("auto_check_update", false).apply()
+        composeRule.setContent { AppRoot() }
+        composeRule.waitForIdle()
+        clickText("我知道了")
+        scrollTo("链接转直链分享")
+        assertTrue(exists("批量解析链接"))
+        assertTrue(exists("网页资源嗅探"))
+        clickText("链接转直链分享")
+        assertTrue(exists("链接解析成直链 · 分享"))
+        assertTrue(exists("解析成直链"))
+        assertTrue(exists("从剪贴板粘贴"))
+    }
+
+    @Test
+    fun helpAndLicenseDialogsContainExpandedContent() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.getSharedPreferences("nuonuo_prefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("auto_check_update", false).apply()
+        composeRule.setContent { AppRoot() }
+        composeRule.waitForIdle()
+        clickText("我知道了")
+        clickText("设置")
+
+        scrollTo("使用帮助")
+        clickText("使用帮助")
+        assertTrue(composeRule.onAllNodesWithText("视频文案", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("YunX", substring = true).fetchSemanticsNodes().isNotEmpty())
+        clickText("关闭")
+        assertFalse(exists("视频文案一键复制：自动忽略"))
+
+        scrollTo("开源许可")
+        clickText("开源许可")
+        assertTrue(composeRule.onAllNodesWithText("Maple Mono CN", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("SIL Open Font License 1.1", substring = true).fetchSemanticsNodes().isNotEmpty())
+        clickText("关闭")
+    }
+
+    @Test
+    fun downloadsScreenShowsTextButtonsInsteadOfAmbiguousIcons() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = com.yunx.app.data.db.AppDatabase.get(ctx)
+        var insertedId = -1L
+        kotlinx.coroutines.runBlocking {
+            insertedId = db.downloadTaskDao().insert(
+                com.yunx.app.data.db.DownloadTaskEntity(
+                    url = "https://example.com/test.bin",
+                    fileName = "test_ui_task.bin",
+                    totalSize = 1024L,
+                    status = com.yunx.app.data.db.DownloadTaskEntity.STATUS_PAUSED,
+                )
+            )
+        }
+        try {
+            val vm = DownloadViewModel.Factory(DownloadManagerHolder.get(ctx)).create(DownloadViewModel::class.java)
+            composeRule.setContent {
+                io.github.moirania.nuonuoparse.ui.theme.NuonuoTheme(
+                    darkMode = 0,
+                    themePreset = "banana",
+                    customThemeColor = 0xFFF2B705.toInt(),
+                    customThemeStyle = "TonalSpot",
+                    fontPath = null,
+                ) {
+                    io.github.moirania.nuonuoparse.ui.downloads.DownloadsScreen(vm)
+                }
+            }
+            composeRule.waitUntil(8000) {
+                composeRule.onAllNodesWithText("全部暂停").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(exists("全部暂停"))
+            assertTrue(exists("全部继续"))
+            assertTrue(exists("清空"))
+        } finally {
+            if (insertedId > 0) {
+                kotlinx.coroutines.runBlocking { db.downloadTaskDao().delete(insertedId) }
+            }
+        }
+    }
+
+    @Test
+    fun platformOrderPutsGithubFirstAndQuarkLast() {
+        val entries = com.yunx.app.data.network.SharePlatform.entries
+        assertEquals(com.yunx.app.data.network.SharePlatform.GITHUB, entries.first())
+        assertEquals(com.yunx.app.data.network.SharePlatform.QUARK, entries.last())
+        assertEquals(10, io.github.moirania.nuonuoparse.ui.theme.ThemePresets.size)
     }
 }

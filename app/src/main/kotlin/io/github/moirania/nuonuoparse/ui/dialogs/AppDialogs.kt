@@ -268,6 +268,8 @@ fun AntiResaleDialog(
                     H("全部功能永久免费", HighlightTone.TEAL),
                     H("AGPL-3.0", HighlightTone.BLUE),
                     H("没有权利拿它收费赚钱", HighlightTone.CORAL),
+                    H("永久免费", HighlightTone.PRIMARY),
+                    H("AGPL", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("哪些行为属于倒卖？")
@@ -292,6 +294,12 @@ fun AntiResaleDialog(
                     H("保留订单和聊天记录截图", HighlightTone.BLUE),
                     H("向平台举报该商家", HighlightTone.CORAL),
                     H("官方地址下载", HighlightTone.TEAL),
+                    H("开源免费", HighlightTone.AMBER),
+                    H("官方", HighlightTone.PRIMARY),
+                    H("官方地址", HighlightTone.AMBER),
+                    H("申请退款", HighlightTone.BLUE),
+                    H("保留订单", HighlightTone.VIOLET),
+                    H("举报", HighlightTone.PRIMARY),
                 ),
             )
             TextButton(
@@ -315,6 +323,46 @@ fun AntiResaleDialog(
                 dialogTitle = "赞赏码 · 完全自愿",
                 maxHeight = 165,
                 caption = "微信扫码即可。点击二维码图片可以放大，不用眯着眼看。",
+            )
+            SectionTitle("倒卖者最常用的几句鬼话，别信")
+            HighlightedText(
+                text = "话术一：「这是官方授权的内部会员版 / 永久激活版」。真相：作者从来没有授权任何网店、个人或 QQ 群卖会员，软件压根没有会员系统，所谓授权书全是自己 P 图做的假图。\n话术二：「收 9.9 元只是整理资源和教程辛苦费，自动发货」。真相：把免费的安装包复制进网盘链接不叫辛苦劳动，利用信息差收你钱就是变相倒卖。\n话术三：「这是破解版 / 解锁版，比免费版功能多」。真相：糯糯所有功能本来就是全解锁的，不存在多出来的隐藏功能，改包的人反而可能在安装包里塞广告 SDK、恶意代码或盗号木马。\n话术四：「买断源码，教你搭建自己的收费平台」。真相：源码在 GitHub 本来就公开免费下载，他卖的「源码」就是从上面打包下来的，一分钱成本都没花。",
+                rules = listOf(
+                    H("官方授权的内部会员版", HighlightTone.CORAL),
+                    H("从来没有授权任何网店、个人或 QQ 群卖会员", HighlightTone.CORAL),
+                    H("没有会员系统", HighlightTone.TEAL),
+                    H("整理资源和教程辛苦费", HighlightTone.AMBER),
+                    H("利用信息差收你钱就是变相倒卖", HighlightTone.CORAL),
+                    H("破解版 / 解锁版", HighlightTone.AMBER),
+                    H("所有功能本来就是全解锁的", HighlightTone.TEAL),
+                    H("广告 SDK、恶意代码或盗号木马", HighlightTone.CORAL),
+                    H("源码在 GitHub 本来就公开免费下载", HighlightTone.BLUE),
+                ),
+            )
+            SectionTitle("懂一点开源协议：你能拿回自己的主动权")
+            HighlightedText(
+                text = "糯糯基于 GNU AGPL-3.0 开源，因为核心引擎 YunX 也是 AGPL-3.0，所以大家要一直把完整源码公开下去。\n顺便说明一个容易被误解的点：在 GPL / AGPL 规则里，「收工本费复制一份」本身并不是绝对禁止的；真正坑人的是这些商家冒充官方、谎称有独占会员权限、隐瞒这是免费开源软件，而且改完代码闭源卖还不给源码。遇到改了代码拿去卖的，你作为拿到软件的人有权要求他免费提供对应版本的完整源代码。\n如果你是单纯自己从官方下载了，分享给别人、发到免费交流群里，完全没问题，我们欢迎；只要别拿它冒充收费商品骗人就行。",
+                rules = listOf(
+                    H("GNU AGPL-3.0", HighlightTone.BLUE),
+                    H("完整源码公开", HighlightTone.BLUE),
+                    H("冒充官方、谎称有独占会员权限", HighlightTone.CORAL),
+                    H("闭源卖还不给源码", HighlightTone.CORAL),
+                    H("有权要求他免费提供对应版本的完整源代码", HighlightTone.TEAL),
+                    H("发到免费交流群里，完全没问题", HighlightTone.TEAL),
+                    H("只要别拿它冒充收费商品骗人就行", HighlightTone.PRIMARY),
+                ),
+            )
+            SectionTitle("怎么确认你装的是正版安装包？")
+            HighlightedText(
+                text = "第一，看下载地址：只认 GitHub 仓库 Moirania/nuonuo-parse 的 Releases 页面，或者作者本人在 QQ 群、视频里直接给的 GitHub 链接。其它网盘转存链接、下载站链接都别信。\n第二，看应用内信息：打开「设置 → 关于糯糯」能看到版本号；1.0.0 早期旧包已经从发布页移除，新版本都会经过同一套作者证书签名，可以直接覆盖安装。\n第三，看有没有广告与充值入口：正版没有任何开屏广告、没有支付页面、没有让你激活或输入兑换码的窗口。只要装上的包一上来就要你充值开会员，立刻卸载，并用下面的官方链接重新下载。",
+                rules = listOf(
+                    H("Moirania/nuonuo-parse", HighlightTone.BLUE),
+                    H("Releases 页面", HighlightTone.BLUE),
+                    H("关于糯糯", HighlightTone.PRIMARY),
+                    H("同一套作者证书签名", HighlightTone.TEAL),
+                    H("没有任何开屏广告、没有支付页面", HighlightTone.TEAL),
+                    H("立刻卸载", HighlightTone.CORAL),
+                ),
             )
             Spacer(Modifier.height(2.dp))
             Button(
@@ -351,6 +399,7 @@ fun HelpDialog(
                     H("剪贴板里发现链接", HighlightTone.BLUE),
                     H("自动把网址和提取码挑出来", HighlightTone.PRIMARY),
                     H("自动填入并立刻开始解析", HighlightTone.TEAL),
+                    H("提取码", HighlightTone.CORAL),
                 ),
             )
             SectionTitle("2. 支持哪些链接？不同链接走哪个引擎？")
@@ -363,6 +412,10 @@ fun HelpDialog(
                     H("用通用引擎再试一次", HighlightTone.TEAL),
                     H("目前不支持", HighlightTone.CORAL),
                     H("Telegram 私密文件、磁力链接与 BT 种子", HighlightTone.CORAL),
+                    H("YunX", HighlightTone.TEAL),
+                    H("GitHub", HighlightTone.CORAL),
+                    H("磁力链接与 BT 种子", HighlightTone.PRIMARY),
+                    H("Telegram 私密文件", HighlightTone.CORAL),
                 ),
             )
             SectionTitle("3. 为什么要登录账号？怎么登录？")
@@ -374,6 +427,15 @@ fun HelpDialog(
                     H("提示是可以直接点的", HighlightTone.BLUE),
                     H("点一下就能跳到对应平台的登录页", HighlightTone.BLUE),
                     H("设主账号、改备注、退出", HighlightTone.AMBER),
+                    H("YunX", HighlightTone.TEAL),
+                    H("Cookie", HighlightTone.VIOLET),
+                    H("官方", HighlightTone.PRIMARY),
+                    H("重试", HighlightTone.TEAL),
+                    H("退出单个账号", HighlightTone.BLUE),
+                    H("设主账号", HighlightTone.VIOLET),
+                    H("不会上传", HighlightTone.TEAL),
+                    H("只保存在", HighlightTone.BLUE),
+                    H("扫码、短信、账号密码、手动填 Cookie", HighlightTone.TEAL),
                 ),
             )
             SectionTitle("4. YouTube / X 等国外网站要注意什么？")
@@ -383,6 +445,9 @@ fun HelpDialog(
                     H("需要先在自己手机上开启可用的代理 / VPN 网络", HighlightTone.CORAL),
                     H("登录 Cookie", HighlightTone.BLUE),
                     H("arm64-v8a", HighlightTone.AMBER),
+                    H("yt-dlp", HighlightTone.BLUE),
+                    H("Cookie", HighlightTone.VIOLET),
+                    H("代理 / VPN", HighlightTone.VIOLET),
                 ),
             )
             SectionTitle("5. 文件下载到哪了？怎么直接打开？")
@@ -393,6 +458,8 @@ fun HelpDialog(
                     H("点一下卡片或「打开文件」按钮就能直接调起", HighlightTone.TEAL),
                     H("图片还能直接在软件内查看", HighlightTone.TEAL),
                     H("「所在目录」", HighlightTone.PRIMARY),
+                    H("Download/糯糯/", HighlightTone.CORAL),
+                    H("点「所在目录」", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("6. 常见问题与合规提醒")
@@ -403,10 +470,122 @@ fun HelpDialog(
                     H("检查账号是否登录", HighlightTone.BLUE),
                     H("仅供个人学习与备份使用", HighlightTone.AMBER),
                     H("请不要下载、转存或传播盗版、涉密或侵犯他人权益的内容", HighlightTone.CORAL),
+                    H("提取码", HighlightTone.CORAL),
+                    H("下载线程数", HighlightTone.CORAL),
+                    H("版权与合规", HighlightTone.AMBER),
                 ),
             )
             Spacer(Modifier.height(4.dp))
-            DialogButtons(onDismiss = onDismiss)
+                        SectionTitle("7. 网盘文件夹预览和下载（和 YunX 一模一样）")
+            HighlightedText(
+                text = "网盘分享链接解析出来后，现在直接用 YunX 原版的文件夹详情页：\n· 像逛自己网盘一样一层层点进子文件夹，顶部有面包屑路径，返回上一级、记住每个文件夹滑到的位置；\n· 文件多时点顶部搜索框，只搜当前这个目录里的文件名；\n· 点「多选」勾选多个文件，底部一次批量下载；文件夹菜单可以下载整个文件夹、把文件夹转存到自己网盘；\n· 点单个文件会弹出 YunX 原版操作面板：「下载」会拉出原版下载直链弹窗（里面有复制链接、分享直链和开始下载），「在线预览」直接在线看内容，「转存到网盘」让你挑选自己网盘里的目标文件夹（转存需要先登录对应网盘账号），还能「添加至收藏」。\n· 在线预览支持：图片（左右滑动翻页、双指缩放）、视频和音频（流式播放，音视频分离格式也会合并声音播放，不用先下载完）、TXT 与代码文本、Markdown 渲染。\n· GitHub 仓库页支持 forked from 跳转、Releases 徽章、README 原文渲染和「下拉刷新」当前目录。",
+                rules = listOf(
+                    H("和 YunX 一模一样", HighlightTone.PRIMARY),
+                    H("YunX 原版的文件夹详情页", HighlightTone.TEAL),
+                    H("面包屑路径", HighlightTone.BLUE),
+                    H("记住每个文件夹滑到的位置", HighlightTone.TEAL),
+                    H("只搜当前这个目录里的文件名", HighlightTone.BLUE),
+                    H("批量下载", HighlightTone.AMBER),
+                    H("下载整个文件夹", HighlightTone.AMBER),
+                    H("分享直链", HighlightTone.TEAL),
+                    H("转存到网盘", HighlightTone.PRIMARY),
+                    H("双指缩放", HighlightTone.BLUE),
+                    H("流式播放", HighlightTone.BLUE),
+                    H("合并声音播放", HighlightTone.TEAL),
+                    H("Markdown 渲染", HighlightTone.VIOLET),
+                    H("下拉刷新", HighlightTone.PRIMARY),
+                ),
+            )
+            SectionTitle("8. 视频文案一键复制：自动忽略 #视频标签")
+            HighlightedText(
+                text = "解析出视频或图文后（无论是抖音、快手、小红书还是 yt-dlp 支持的网站），结果卡片上都有一个醒目的「复制文案（自动去#标签）」按钮。\n点一下会发生什么：\n1. 自动把简介末尾或者混在正文里的 #视频标签、#搞笑、#日常分享 这类 # 话题词全部剔除，也能认全角 ＃ 和小红书常见的 #话题[话题]# 格式；\n2. 把删完标签后留下的多余空格和空行收拾干净，但正文原本的换行原样保留；\n3. 如果文案是 C# 代码这类英文字母紧挨着 # 的写法，不会误删；\n4. 复制完成底部会弹提示，告诉你这次帮你去掉了几个标签。\n旁边还有「复制标题」「分享文案」按钮，想直接把正文发给朋友也行。",
+                rules = listOf(
+                    H("复制文案（自动去#标签）", HighlightTone.PRIMARY),
+                    H("#视频标签", HighlightTone.CORAL),
+                    H("全部剔除", HighlightTone.TEAL),
+                    H("正文原本的换行原样保留", HighlightTone.TEAL),
+                    H("C#", HighlightTone.BLUE),
+                    H("不会误删", HighlightTone.TEAL),
+                    H("去掉几个标签", HighlightTone.AMBER),
+                ),
+            )
+            SectionTitle("9. 特色工具箱（在首页输入框下方）")
+            HighlightedText(
+                text = "· 链接转直链分享：把一个视频网页链接粘贴进去，糯糯用 yt-dlp 解析出真实的 mp4、m3u8 或音频直链。每条直链都有「复制」「分享」「二维码」「下载」四个操作。二维码可以点开放大、直接保存到相册，朋友拿手机扫一下就拿到链接。\n  注意：直链一般带临时签名参数，几小时甚至几分钟后就会过期；还有的网站校验 Referer 防盗链，直接甩链接给别的播放器可能提示 403。分享前建议优先选带「含声音」的 MP4 格式，并提醒对方尽快打开下载；只标「仅视频轨(无声)」的是纯画面轨，不含声音。\n· 批量解析链接：一次粘贴多条视频链接（一次最多 30 条），自动排队逐个解析，最后能一键「复制全部直链」或「分享全部」。\n· 识别二维码：点一下从相册挑一张二维码图片，自动读出里面的网址填到输入框。支持普通方形二维码和深色反色码；微信圆形小程序码识别不了。\n· 网页资源嗅探：遇到糯糯没有专门适配的网站，粘贴网页地址，软件先读网页源码里的视频配置，再在后台开一个隐形浏览器拦截播放器发出的网络请求（约 18 秒），把找到的 mp4 / m3u8 列出来供你复制或下载。受 DRM 版权加密、滑块验证码拦住的网站无法破解。",
+                rules = listOf(
+                    H("链接转直链分享", HighlightTone.PRIMARY),
+                    H("保存到相册", HighlightTone.TEAL),
+                    H("几小时甚至几分钟后就会过期", HighlightTone.AMBER),
+                    H("Referer 防盗链", HighlightTone.AMBER),
+                    H("含声音", HighlightTone.TEAL),
+                    H("仅视频轨(无声)", HighlightTone.CORAL),
+                    H("批量解析链接", HighlightTone.PRIMARY),
+                    H("最多 30 条", HighlightTone.AMBER),
+                    H("识别二维码", HighlightTone.BLUE),
+                    H("微信圆形小程序码识别不了", HighlightTone.CORAL),
+                    H("网页资源嗅探", HighlightTone.PRIMARY),
+                    H("源码", HighlightTone.BLUE),
+                    H("网络请求", HighlightTone.BLUE),
+                    H("DRM 版权加密", HighlightTone.CORAL),
+                    H("无法破解", HighlightTone.CORAL),
+                ),
+            )
+            SectionTitle("10. 字幕、封面、清晰度与合集选集")
+            HighlightedText(
+                text = "· 字幕：yt-dlp 解析出字幕的视频会多出「字幕与封面」卡片。点「下载 SRT」会自动把网页常见的 WebVTT 字幕转换成几乎所有播放器都认识的 .srt 字幕，保存到 Download/糯糯/字幕/ 文件夹（Android 10 以上直接写入，无需申请存储权限）。\n· 封面：同一张卡片里的「下载封面」直接把高清原封面存进 Download/糯糯/。\n· 清晰度与编码：在「设置 → 通用解析（yt-dlp）与特色工具」里可以把默认清晰度设为 1080P、720P 等，也可以开关「优先 H.264（MP4）视频编码」，提高手机本地合轨和系统播放器播放的兼容性。\n· 合集、播放列表：解析到播放列表或合集时，列表上方可以搜标题、全选当前搜索结果、反选，然后点「批量解析所选」一次性把勾选的条目解析成直链。",
+                rules = listOf(
+                    H("字幕与封面", HighlightTone.PRIMARY),
+                    H("WebVTT", HighlightTone.BLUE),
+                    H(".srt", HighlightTone.TEAL),
+                    H("Download/糯糯/字幕/", HighlightTone.BLUE),
+                    H("无需申请存储权限", HighlightTone.TEAL),
+                    H("Download/糯糯/", HighlightTone.BLUE),
+                    H("设置 → 通用解析（yt-dlp）与特色工具", HighlightTone.AMBER),
+                    H("优先 H.264（MP4）视频编码", HighlightTone.PRIMARY),
+                    H("全选当前搜索结果", HighlightTone.BLUE),
+                    H("批量解析所选", HighlightTone.TEAL),
+                ),
+            )
+            SectionTitle("11. 国外网站要登录？导入 Cookie 和更新内核")
+            HighlightedText(
+                text = "· 导入 Cookie：YouTube、X、TikTok 偶尔会弹「请先登录」或人机验证。去电脑浏览器安装 Get cookies.txt LOCALLY 这类扩展，在你已登录的网站页面上导出 cookies.txt 文件；然后回手机点首页的「Cookie 导入」（或设置里的同名入口），选择这个文件即可。也可以直接粘贴 Cookie 字符串存为请求头。\n· 这些 Cookie 保存在你手机私有目录里，跟网盘账号 Cookie 互不影响，点「清空全部 yt-dlp Cookie」就能一键删除。\n· 内核在线更新：网站播放器经常改版，内置 yt-dlp 用久了可能解析不了新页面。点「解析内核更新」会查询 PyPI 官方源的最新稳定版 yt-dlp，下载时严格核对 SHA-256 哈希，装完立即生效；万一下载或加载异常会自动回退到软件内置的安全内核，你也可以随时手动「恢复为 APK 内置版本」。\n· 通用解析失败页面现在也加了「更新 yt-dlp 内核后再重试」按钮，网站一改版，先试它最管用。",
+                rules = listOf(
+                    H("请先登录", HighlightTone.CORAL),
+                    H("人机验证", HighlightTone.CORAL),
+                    H("Get cookies.txt LOCALLY", HighlightTone.BLUE),
+                    H("cookies.txt", HighlightTone.BLUE),
+                    H("Cookie 导入", HighlightTone.TEAL),
+                    H("保存在你手机私有目录里", HighlightTone.TEAL),
+                    H("清空全部 yt-dlp Cookie", HighlightTone.AMBER),
+                    H("PyPI 官方源", HighlightTone.BLUE),
+                    H("严格核对 SHA-256 哈希", HighlightTone.TEAL),
+                    H("立即生效", HighlightTone.TEAL),
+                    H("自动回退到软件内置的安全内核", HighlightTone.PRIMARY),
+                    H("恢复为 APK 内置版本", HighlightTone.PRIMARY),
+                    H("更新 yt-dlp 内核后再重试", HighlightTone.AMBER),
+                ),
+            )
+            SectionTitle("12. 自动更新、下载页按钮与全面屏手势返回")
+            HighlightedText(
+                text = "· 更新检测：默认每次打开软件自动检查一次 GitHub 上 Moirania/nuonuo-parse 的最新 Release。有新版本时首页顶部会出现「发现新版本」横幅，点进去看更新内容，下载时核对 GitHub SHA-256 和签名证书一致后才调起安装。GitHub 太慢可以点「镜像加速下载」；不想升级某个版本可以点「跳过此版本」。设置里可以关掉自动检查或随时手动检查。\n· 下载页右上角：以前那两个图标分别是 ||（全部暂停）和 ▶（全部继续），看着不好猜，现在已经改成清清楚楚的文字按钮「全部暂停」「全部继续」「清空」。\n· 全面屏手势返回：从屏幕边缘往里滑返回时，软件会按轻重顺序处理——先关弹窗和全屏预览，多选时先退出多选，在网盘子文件夹里先退回上一级目录，在「下载」或「设置」标签页先切回「解析」首页；只有在解析首页空闲时继续滑返回，才会提示「再按一次退出糯糯」，2 秒内再滑一次才退出，不会再毫无提示地被直接退出。正在下载的任务在后台照常跑，不受影响。",
+                rules = listOf(
+                    H("Moirania/nuonuo-parse", HighlightTone.BLUE),
+                    H("发现新版本", HighlightTone.TEAL),
+                    H("核对 GitHub SHA-256 和签名证书一致", HighlightTone.TEAL),
+                    H("镜像加速下载", HighlightTone.BLUE),
+                    H("跳过此版本", HighlightTone.AMBER),
+                    H("全部暂停", HighlightTone.AMBER),
+                    H("全部继续", HighlightTone.TEAL),
+                    H("清空", HighlightTone.CORAL),
+                    H("先关弹窗和全屏预览", HighlightTone.BLUE),
+                    H("先退出多选", HighlightTone.BLUE),
+                    H("先退回上一级目录", HighlightTone.BLUE),
+                    H("再按一次退出糯糯", HighlightTone.PRIMARY),
+                    H("2 秒内再滑一次才退出", HighlightTone.CORAL),
+                    H("在后台照常跑，不受影响", HighlightTone.TEAL),
+                ),
+            )
+DialogButtons(onDismiss = onDismiss)
         }
     }
 }
@@ -440,6 +619,7 @@ fun AuthorWordsDialog(
                     H("休学在家", HighlightTone.AMBER),
                     H("就是一个人", HighlightTone.VIOLET),
                     H("普通的女孩子", HighlightTone.VIOLET),
+                    H("本来该上高二", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("二、什么是易性症？说人话就是……")
@@ -453,6 +633,10 @@ fun AuthorWordsDialog(
                     H("看着却像在看一个陌生人", HighlightTone.CORAL),
                     H("这才是我", HighlightTone.TEAL),
                     H("回去之后能难受一整天", HighlightTone.AMBER),
+                    H("出生时被当成男孩", HighlightTone.CORAL),
+                    H("到了青春期", HighlightTone.BLUE),
+                    H("不合身、又脱不下来的衣服里", HighlightTone.VIOLET),
+                    H("被当男孩使唤会觉得难受", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("三、什么是抑郁症？真不是「想开点」就好")
@@ -466,6 +650,12 @@ fun AuthorWordsDialog(
                     H("按时吃着", HighlightTone.TEAL),
                     H("是身体生病了，吃药是在治病，不丢人", HighlightTone.TEAL),
                     H("先把命和状态稳住", HighlightTone.PRIMARY),
+                    H("像脑子里一直罩着一层灰蒙蒙的玻璃", HighlightTone.CORAL),
+                    H("连起来洗个脸都要跟自己斗争半天", HighlightTone.AMBER),
+                    H("脑子像锈住了一样", HighlightTone.TEAL),
+                    H("伤害自己的事", HighlightTone.BLUE),
+                    H("定期去复诊", HighlightTone.VIOLET),
+                    H("精神疾病跟高血压、糖尿病一样", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("四、那糯糯是怎么来的？")
@@ -476,6 +666,11 @@ fun AuthorWordsDialog(
                     H("被广告和限速烦得不行", HighlightTone.AMBER),
                     H("等缓过来再打开接着改", HighlightTone.PRIMARY),
                     H("我待在家里也不是白待着", HighlightTone.TEAL),
+                    H("白天黑夜经常颠倒", HighlightTone.AMBER),
+                    H("手机里也没人说话", HighlightTone.TEAL),
+                    H("状态不好、手抖或者脑子发懵", HighlightTone.BLUE),
+                    H("翻遍列表也不知道发给谁", HighlightTone.VIOLET),
+                    H("真的会高兴很久", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("五、关于赞助（请一定看清楚这段）")
@@ -488,6 +683,10 @@ fun AuthorWordsDialog(
                     H("一分钱都不用给，直接用就行", HighlightTone.TEAL),
                     H("别有任何心理负担", HighlightTone.VIOLET),
                     H("更不会因为谁没赞赏就把功能锁上", HighlightTone.CORAL),
+                    H("免费开源", HighlightTone.CORAL),
+                    H("心意", HighlightTone.AMBER),
+                    H("奶茶", HighlightTone.TEAL),
+                    H("零花钱也紧巴巴的", HighlightTone.CORAL),
                 ),
             )
             ClickableQrImage(
@@ -506,6 +705,9 @@ fun AuthorWordsDialog(
                     H("药该吃就吃", HighlightTone.TEAL),
                     H("12356", HighlightTone.BLUE),
                     H("谢谢你愿意看完这么多话", HighlightTone.PRIMARY),
+                    H("医院精神科看看", HighlightTone.AMBER),
+                    H("全国心理援助热线是 12356", HighlightTone.TEAL),
+                    H("也谢谢你来用我写的糯糯", HighlightTone.AMBER),
                 ),
             )
             SectionTitle("想找我聊天或反馈问题？")
@@ -516,6 +718,8 @@ fun AuthorWordsDialog(
                     H(AuthorContacts.GROUP1, HighlightTone.BLUE),
                     H(AuthorContacts.GROUP2, HighlightTone.BLUE),
                     H("带上链接类型和报错截图", HighlightTone.PRIMARY),
+                    H("使用反馈群 1", HighlightTone.BLUE),
+                    H("使用反馈群 2", HighlightTone.VIOLET),
                 ),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -547,7 +751,20 @@ fun AuthorWordsDialog(
                 )
             }
             Spacer(Modifier.height(4.dp))
-            DialogButtons(onDismiss = onDismiss)
+                        SectionTitle("七、补充几句你可能关心的实在话")
+            HighlightedText(
+                text = "有人可能会担心：作者是个女孩子，这软件会不会哪天突然不更新了？我只能说，只要我状态还行、脑子不糊涂，我就会接着把它做好。真遇到有事要处理或者去医院复诊、状态差要休息的那几天，回复消息会慢一点，大家别催得太急就行。\n还有人说免费的东西最怕跑路，这点你放心：所有源码都在 GitHub 公开躺着，就算哪天我实在顾不上，懂代码的朋友也能接着维护下去，它不会被谁锁在柜子里变成绝版收费软件。\n如果你在群里看到别人拿我生病的事开玩笑或者造谣，不用帮我吵架，默默点点举报或者告诉我就好，我只想安安心心做软件、好好吃药治病。",
+                rules = listOf(
+                    H("接着把它做好", HighlightTone.TEAL),
+                    H("去医院复诊", HighlightTone.BLUE),
+                    H("回复消息会慢一点", HighlightTone.AMBER),
+                    H("所有源码都在 GitHub 公开", HighlightTone.BLUE),
+                    H("不会被谁锁在柜子里变成绝版收费软件", HighlightTone.TEAL),
+                    H("不用帮我吵架", HighlightTone.VIOLET),
+                    H("好好吃药治病", HighlightTone.PRIMARY),
+                ),
+            )
+DialogButtons(onDismiss = onDismiss)
         }
     }
 }
@@ -588,6 +805,7 @@ fun AboutDialog(
                     H("呆萌的链接解析下载器", HighlightTone.PRIMARY),
                     H("刘雨欣", HighlightTone.VIOLET),
                     H("免费开源软件", HighlightTone.TEAL),
+                    H("免费开源", HighlightTone.CORAL),
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -604,13 +822,20 @@ fun AboutDialog(
                         H("/storage/emulated/0/Download/糯糯/", HighlightTone.BLUE),
                         H("版权归原作者所有", HighlightTone.AMBER),
                         H("后果由使用者自行承担", HighlightTone.CORAL),
-                    ),
+                    H("永久免费", HighlightTone.PRIMARY),
+                    H("开源免费", HighlightTone.AMBER),
+                    H("Download/糯糯/", HighlightTone.CORAL),
+                    H("Cookie", HighlightTone.VIOLET),
+                    H("只保存在", HighlightTone.BLUE),
+                    H("本机", HighlightTone.VIOLET),
+                    H("GitHub", HighlightTone.CORAL),
+                ),
                 )
             }
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
                 Text("开源致谢", style = MiuixTheme.textStyles.subtitle)
                 HighlightedText(
-                    text = "· YunX（云析）— CYQawa：解析引擎、下载引擎、原版网盘/视频登录逻辑与界面源码（AGPL-3.0）。本软件的登录页与账号管理直接移植自 YunX 源码。\n· link-downloader — MoyerZhang-Claude：yt-dlp 通用引擎集成思路与平台参考（GPL-3.0）。\n· yt-dlp / yt-dlp-ejs：通用网站视频解析核心（Unlicense / MIT / ISC）。\n· Chaquopy 与 Python：在 Android 内运行 Python 3.13（MIT / PSF）。\n· Miuix — compose-miuix-ui contributors：HyperOS 风格界面组件库（Apache-2.0）。\n· Gopeed：引擎内集成的下载内核桥接。\n· Sarasa Gothic（更纱黑体）— Belleve Invis：界面默认等宽字体（SIL OFL 1.1，安装包内置常用汉字子集以减小体积）。",
+                    text = "· YunX（云析）— CYQawa：解析引擎、下载引擎、原版网盘/视频登录逻辑与界面源码（AGPL-3.0）。本软件的登录页与账号管理直接移植自 YunX 源码。\n· link-downloader — MoyerZhang-Claude：yt-dlp 通用引擎集成思路与平台参考（GPL-3.0）。\n· yt-dlp / yt-dlp-ejs：通用网站视频解析核心（Unlicense / MIT / ISC）。\n· Chaquopy 与 Python：在 Android 内运行 Python 3.13（MIT / PSF）。\n· Miuix — compose-miuix-ui contributors：HyperOS 风格界面组件库（Apache-2.0）。\n· Gopeed：引擎内集成的下载内核桥接。\n· Maple Mono CN — The Maple Mono Project Authors：界面默认等宽字体（SIL OFL 1.1，内置常用汉字子集以减小体积）。\n· Media3（ExoPlayer）：YunX 原版在线视频与音频流式预览播放器（Apache-2.0）。\n· Coil 3：预览页图片加载组件（Apache-2.0）。\n· multiplatform-markdown-renderer：GitHub README 与 Markdown 文本渲染（Apache-2.0）。\n· ZXing（Zebra Crossing）：二维码识别与二维码生成（Apache-2.0）。",
                     rules = listOf(
                         H("YunX（云析）", HighlightTone.PRIMARY),
                         H("直接移植自 YunX 源码", HighlightTone.TEAL),
@@ -618,15 +843,58 @@ fun AboutDialog(
                         H("yt-dlp", HighlightTone.BLUE),
                         H("Chaquopy", HighlightTone.VIOLET),
                         H("Miuix", HighlightTone.AMBER),
-                        H("Sarasa", HighlightTone.TEAL),
-                    ),
+                        H("Maple Mono CN", HighlightTone.TEAL),
+                    H("YunX", HighlightTone.TEAL),
+                    H("AGPL", HighlightTone.PRIMARY),
+                    H("GitHub", HighlightTone.CORAL),
+                    H("Media3", HighlightTone.PRIMARY),
+                    H("Coil 3", HighlightTone.CORAL),
+                    H("ZXing", HighlightTone.AMBER),
+                    H("Maple Mono", HighlightTone.TEAL),
+                ),
                 )
             }
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
+                SectionTitle("功能与引擎架构一览")
+                HighlightedText(
+                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云、GitHub 仓库，底层直接移植自 YunX（云析），文件夹浏览、多选、转存目录选择与图片/音视频/文本在线预览使用 YunX 原版界面源码。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
+                    rules = listOf(
+                        H("YunX（云析）", HighlightTone.PRIMARY),
+                        H("原版界面源码", HighlightTone.TEAL),
+                        H("yt-dlp", HighlightTone.BLUE),
+                        H("Python 3.13 + Chaquopy", HighlightTone.BLUE),
+                        H("在线更新内核", HighlightTone.AMBER),
+                        H("cookies.txt", HighlightTone.AMBER),
+                        H("去 # 话题标签复制", HighlightTone.PRIMARY),
+                        H("直链并生成二维码分享", HighlightTone.TEAL),
+                        H("网页资源嗅探", HighlightTone.VIOLET),
+                        H("断点续传", HighlightTone.BLUE),
+                        H("Download/糯糯/", HighlightTone.BLUE),
+                    H("YunX", HighlightTone.TEAL),
+                    H("GitHub", HighlightTone.CORAL),
+                ),
+                )
+                SectionTitle("权限用在哪里")
+                HighlightedText(
+                    text = "· 网络与网络状态：访问各平台接口解析链接、下载文件。\n· 前台服务与通知：让你锁屏切后台时下载任务不中断，并在通知栏显示实时进度和速度。\n· 文件写入：把下载的文件保存到公共 Download/糯糯/ 目录（Android 10 及以上通过系统媒体库接口写入，无需存储权限）。\n· 安装应用（REQUEST_INSTALL_PACKAGES）：仅当你主动点击「检查更新 → 下载并安装」且安装包通过 SHA-256 与签名一致性校验后，调起系统安装器升级糯糯自己，不会静默安装任何东西。\n· 系统相册选图：只在点「识别二维码」「导入主题图片」时读取你主动选中的那一张图片，不会读取整个相册。",
+                    rules = listOf(
+                        H("网络与网络状态", HighlightTone.BLUE),
+                        H("前台服务与通知", HighlightTone.TEAL),
+                        H("锁屏切后台时下载任务不中断", HighlightTone.TEAL),
+                        H("无需存储权限", HighlightTone.TEAL),
+                        H("安装应用（REQUEST_INSTALL_PACKAGES）", HighlightTone.AMBER),
+                        H("通过 SHA-256 与签名一致性校验后", HighlightTone.TEAL),
+                        H("不会静默安装任何东西", HighlightTone.PRIMARY),
+                        H("不会读取整个相册", HighlightTone.TEAL),
+                    H("Download/糯糯/", HighlightTone.CORAL),
+                ),
+                )
                 SectionTitle("开源许可证")
                 HighlightedText(
                     text = "糯糯采用 GNU AGPL v3.0 或更高版本开源。你可以修改它并分发修改版，但必须同样以 AGPL 协议公开源码并保留版权声明。",
-                    rules = listOf(H("GNU AGPL v3.0", HighlightTone.BLUE), H("公开源码并保留版权声明", HighlightTone.PRIMARY)),
+                    rules = listOf(H("GNU AGPL v3.0", HighlightTone.BLUE), H("公开源码并保留版权声明", HighlightTone.PRIMARY),
+                    H("AGPL", HighlightTone.PRIMARY),
+                ),
                 )
             }
             Text(
@@ -679,6 +947,10 @@ fun QqGroupDialog(
                     H(AuthorContacts.GROUP2, HighlightTone.BLUE),
                     H(AuthorContacts.QQ, HighlightTone.VIOLET),
                     H("直接搜群号或点下面的按钮申请加群最稳", HighlightTone.TEAL),
+                    H("群 1 群号", HighlightTone.PRIMARY),
+                    H("群 2 群号", HighlightTone.CORAL),
+                    H("两个群都是使用反馈交流群", HighlightTone.AMBER),
+                    H("单聊", HighlightTone.TEAL),
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -711,7 +983,25 @@ fun QqGroupDialog(
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
-            DialogButtons(onDismiss = onDismiss)
+                        SectionTitle("群里聊什么、怎么反馈最有效？")
+            HighlightedText(
+                text = "这两个群都是免费的使用交流与问题反馈群，没有进群费，也不用给群主交一分钱。\n报 bug 建议直接发四样东西：① 你装的软件版本号（在「关于糯糯」里看）；② 出问题的链接类型（哪个网盘或哪个视频网站，涉及隐私可以只发域名或截图打码）；③ 完整报错提示或截图；④ 手机系统版本（比如澎湃 OS、MIUI、OriginOS、ColorOS）。信息越全，修起来越快。\n进群请先看群公告和群文件里的安装包链接：群文件只用来同步作者自己上传的官方 APK，如果有人在群里私加你说「我给你发破解版 / 付费版」，一律当骗子处理并举报。群里不要发色情、赌博、侵权盗版资源或违法链接，发现会踢群。\n如果 1 群满了或者搜不到，直接加 2 群；二维码提示过期时，搜上面的纯数字群号永远有效。",
+                rules = listOf(
+                    H("免费的使用交流与问题反馈群", HighlightTone.TEAL),
+                    H("没有进群费", HighlightTone.TEAL),
+                    H("版本号", HighlightTone.BLUE),
+                    H("链接类型", HighlightTone.BLUE),
+                    H("完整报错提示或截图", HighlightTone.BLUE),
+                    H("手机系统版本", HighlightTone.BLUE),
+                    H("官方 APK", HighlightTone.PRIMARY),
+                    H("破解版 / 付费版", HighlightTone.CORAL),
+                    H("一律当骗子处理并举报", HighlightTone.CORAL),
+                    H("色情、赌博、侵权盗版资源或违法链接", HighlightTone.CORAL),
+                    H("直接加 2 群", HighlightTone.AMBER),
+                    H("搜上面的纯数字群号永远有效", HighlightTone.TEAL),
+                ),
+            )
+DialogButtons(onDismiss = onDismiss)
         }
     }
 }
@@ -746,6 +1036,9 @@ fun DonationDialog(
                     H("刘雨欣", HighlightTone.VIOLET),
                     H("一直免费开源", HighlightTone.TEAL),
                     H("不搞会员，不插广告", HighlightTone.TEAL),
+                    H("免费开源", HighlightTone.CORAL),
+                    H("不搞会员", HighlightTone.CORAL),
+                    H("不插广告", HighlightTone.AMBER),
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -757,11 +1050,31 @@ fun DonationDialog(
                     H("完全自愿、随缘就好", HighlightTone.VIOLET),
                     H("不打赏照样用全部功能", HighlightTone.TEAL),
                     H("已经很知足啦", HighlightTone.PRIMARY),
+                    H("完全自愿", HighlightTone.BLUE),
+                    H("打赏", HighlightTone.CORAL),
+                    H("奶茶", HighlightTone.TEAL),
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            DialogButtons(onDismiss = onDismiss)
+                        HighlightedText(
+                text = "奶茶也好、咖啡也好，或者一瓶冰可乐都行，只是打个比方说的心意，不是什么消费门槛。\n不会因为你扫了码就多给你什么「隐藏会员」，也不会把没扫码的人挡在功能门外：所有人拿到的都是同一个完整版软件，所有更新对每个人都一样开放。\n这是一笔一次性的自愿心意，不是订阅，更不会自动扣费，你不用每个月惦记着取消什么。扫之前想清楚，量力而行；学生党或者手头紧的朋友真的不用破费，把软件分享给身边同样需要的人，就是帮我最大的忙了。\n如果你已经扫码了，可以在扫码页面的留言里写一句想对我说的话（不写昵称隐私也可以），我闲下来看到每一条都会认真读。",
+                rules = listOf(
+                    H("奶茶也好、咖啡也好", HighlightTone.VIOLET),
+                    H("不是消费门槛", HighlightTone.PRIMARY),
+                    H("不会因为你扫了码就多给你什么「隐藏会员」", HighlightTone.TEAL),
+                    H("同一个完整版软件", HighlightTone.TEAL),
+                    H("一次性", HighlightTone.BLUE),
+                    H("不是订阅，更不会自动扣费", HighlightTone.TEAL),
+                    H("量力而行", HighlightTone.AMBER),
+                    H("真的不用破费", HighlightTone.AMBER),
+                    H("分享给身边同样需要的人", HighlightTone.PRIMARY),
+                    H("每一条都会认真读", HighlightTone.VIOLET),
+                ),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+DialogButtons(onDismiss = onDismiss)
         }
     }
 }
@@ -789,12 +1102,17 @@ fun LicensesDialog(
             SectionTitle("糯糯（NuoNuo）")
             HighlightedText(
                 text = "Copyright (C) 2026 Moirania（作者：刘雨欣）\n协议：AGPL-3.0-or-later\n\n本程序是自由软件：你可以依据自由软件基金会发布的 GNU Affero 通用公共许可证第 3 版（或更新版本）重新分发和修改它。本程序按「现状」提供，不附带任何明示或暗示的担保。",
-                rules = listOf(H("AGPL-3.0-or-later", HighlightTone.BLUE), H("自由软件", HighlightTone.TEAL), H("不附带任何明示或暗示的担保", HighlightTone.AMBER)),
+                rules = listOf(H("AGPL-3.0-or-later", HighlightTone.BLUE), H("自由软件", HighlightTone.TEAL), H("不附带任何明示或暗示的担保", HighlightTone.AMBER),
+                    H("AGPL", HighlightTone.PRIMARY),
+                ),
             )
             SectionTitle("YunX（云析）— 核心引擎与登录界面")
             HighlightedText(
                 text = "Copyright (C) 2026 CYQawa · AGPL-3.0\nhttps://github.com/CYQawa/YunX\n\n解析、下载、网盘/视频账号仓库，以及各平台的登录页、账号 ViewModel 与多账号逻辑均直接来源于 YunX 源码。因 YunX 采用 AGPL-3.0，糯糯作为衍生作品同样以 AGPL-3.0 完整开源。",
-                rules = listOf(H("YunX", HighlightTone.PRIMARY), H("AGPL-3.0", HighlightTone.BLUE), H("直接来源于 YunX 源码", HighlightTone.TEAL)),
+                rules = listOf(H("YunX", HighlightTone.PRIMARY), H("AGPL-3.0", HighlightTone.BLUE), H("直接来源于 YunX 源码", HighlightTone.TEAL),
+                    H("多账号", HighlightTone.PRIMARY),
+                    H("AGPL", HighlightTone.PRIMARY),
+                ),
             )
             SectionTitle("link-downloader")
             HighlightedText(
@@ -804,17 +1122,28 @@ fun LicensesDialog(
             SectionTitle("yt-dlp · Chaquopy · Python")
             HighlightedText(
                 text = "yt-dlp：Unlicense（公共领域，可自由使用）\nyt-dlp-ejs：Unlicense AND MIT AND ISC\nChaquopy：MIT（Copyright (c) 2017-2025 Chaquo Ltd and contributors）\nPython 运行时：PSF License\n\nyt-dlp 负责上千个通用网站的视频解析；Chaquopy 让 Python 3.13 能在 Android 里跑起来。",
-                rules = listOf(H("Unlicense", HighlightTone.TEAL), H("MIT", HighlightTone.BLUE), H("PSF License", HighlightTone.VIOLET), H("上千个通用网站的视频解析", HighlightTone.PRIMARY)),
+                rules = listOf(H("Unlicense", HighlightTone.TEAL), H("MIT", HighlightTone.BLUE), H("PSF License", HighlightTone.VIOLET), H("上千个通用网站的视频解析", HighlightTone.PRIMARY),
+                    H("yt-dlp", HighlightTone.BLUE),
+                ),
             )
-            SectionTitle("Miuix 与 Sarasa Gothic 字体")
+            SectionTitle("Miuix 界面库与 Maple Mono 默认字体")
             HighlightedText(
-                text = "Miuix：Apache License 2.0，Copyright 2025 compose-miuix-ui contributors。HyperOS 风格的设置项、卡片、开关与弹窗组件都基于它构建。\n\nSarasa Mono SC（更纱黑体）：SIL Open Font License 1.1，Copyright (C) 2015-2026 Renzhi Li。字体允许嵌入软件免费分发，但字体文件本身不可单独售卖。为减小安装包体积，安装包内内置的是保留 GB2312 常用汉字与符号的字体子集，未修改字形设计；你也可以在设置里换成自己的字体文件。",
-                rules = listOf(H("Apache License 2.0", HighlightTone.BLUE), H("SIL Open Font License 1.1", HighlightTone.TEAL), H("不可单独售卖", HighlightTone.CORAL), H("字体子集", HighlightTone.AMBER)),
+                text = "Miuix：Apache License 2.0，Copyright 2025 compose-miuix-ui contributors。HyperOS 风格的设置项、卡片、开关与弹窗组件都基于它构建。\n\nMaple Mono CN：SIL Open Font License 1.1，Copyright 2022 The Maple Mono Project Authors（项目主页 https://github.com/subframe7536/maple-font）。字体允许随软件嵌入免费分发，但字体文件本身不可脱离软件单独售卖。为减小安装包体积，安装包内置的是保留 GB2312 常用汉字、常用符号与补充汉字的子集（未改动字形设计），遵循 OFL 许可证；你也可以在设置里导入自己的字体文件替换。",
+                rules = listOf(H("Apache License 2.0", HighlightTone.BLUE), H("SIL Open Font License 1.1", HighlightTone.TEAL), H("不可单独售卖", HighlightTone.CORAL), H("字体子集", HighlightTone.AMBER),
+                    H("Maple Mono CN", HighlightTone.TEAL),
+                    H("GB2312", HighlightTone.BLUE),
+                    H("Maple Mono", HighlightTone.VIOLET),
+                ),
             )
             SectionTitle("其他第三方库")
             HighlightedText(
-                text = "AndroidX / Jetpack Compose、OkHttp、Room、kotlinx.coroutines、kotlinx.serialization 等均为 Apache-2.0 协议。完整许可证原文见项目仓库的 LICENSES 目录与 THIRD_PARTY_NOTICES.md。",
-                rules = listOf(H("Apache-2.0", HighlightTone.BLUE), H("LICENSES", HighlightTone.PRIMARY)),
+                text = "AndroidX / Jetpack Compose / Material3、AndroidX Media3（ExoPlayer）、OkHttp、Room、kotlinx.coroutines、kotlinx.serialization、Coil 3、multiplatform-markdown-renderer、ZXing Core、androidx.webkit 等均为 Apache-2.0 协议。\n\n另外补充一句协议兼容性：我们参考了 link-downloader 的功能设计思路（其许可为 GPL-3.0），GPL-3.0 与 AGPL-3.0 在协议层面互相兼容；而 YunX 的 AGPL-3.0 源码部分严格保留原版权头开源。\n\n完整许可证原文见项目仓库的 LICENSES 目录与 THIRD_PARTY_NOTICES.md。",
+                rules = listOf(H("Apache-2.0", HighlightTone.BLUE), H("LICENSES", HighlightTone.PRIMARY),
+                    H("Media3（ExoPlayer）", HighlightTone.TEAL),
+                    H("ZXing Core", HighlightTone.BLUE),
+                    H("YunX", HighlightTone.TEAL),
+                    H("AGPL", HighlightTone.PRIMARY),
+                ),
             )
             Spacer(Modifier.height(4.dp))
             DialogButtons(onDismiss = onDismiss)

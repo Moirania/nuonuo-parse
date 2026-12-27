@@ -98,27 +98,21 @@ fun DownloadsScreen(viewModel: DownloadViewModel) {
             scrollBehavior = scrollBehavior,
             actions = {
                 if (tasks.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.pauseAll() }) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Pause),
-                            contentDescription = "全部暂停",
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    IconButton(onClick = { viewModel.resumeAll() }) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Play),
-                            contentDescription = "全部继续",
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    IconButton(onClick = { showClearConfirm = true }) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Delete),
-                            contentDescription = "清空列表",
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    TextButton(
+                        text = "全部暂停",
+                        onClick = { viewModel.pauseAll() },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                    TextButton(
+                        text = "全部继续",
+                        onClick = { viewModel.resumeAll() },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                    TextButton(
+                        text = "清空",
+                        onClick = { showClearConfirm = true },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
                 }
             },
         )

@@ -30,7 +30,7 @@ import com.yunx.app.util.AppStrings
  * `ResolveScreen.platformLabel` 就是这样，容易和这里说的不一样）。
  */
 enum class SharePlatform(@StringRes val displayNameRes: Int) {
-    QUARK(R.string.platform_quark),
+    GITHUB(R.string.platform_github),
     UC(R.string.platform_uc),
     XUNLEI(R.string.platform_xunlei),
     BAIDU(R.string.platform_baidu),
@@ -40,7 +40,7 @@ enum class SharePlatform(@StringRes val displayNameRes: Int) {
     GUANGYA(R.string.platform_guangya),
     ILANZOU(R.string.platform_ilanzou),
     LANZOU(R.string.platform_lanzou),
-    GITHUB(R.string.platform_github);
+    QUARK(R.string.platform_quark);
 
     /** 当前语言下的平台展示名 */
     val displayName: String

@@ -2,12 +2,67 @@
 # 基于 link-downloader 的 yt-dlp 使用方式，通过 Chaquopy 在应用内运行。
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import importlib
 import json
+import os
+import sys
+
+_ACTIVE_CORE_DIR = ''
+
+
+def _purge_ytdlp_modules():
+    for name in list(sys.modules.keys()):
+        if name == 'yt_dlp' or name.startswith('yt_dlp.'):
+            sys.modules.pop(name, None)
+
+
+def configure_core(core_dir=''):
+    """切换 yt-dlp 加载路径（幂等，只有目录变化时才卸载重载模块）。"""
+    global _ACTIVE_CORE_DIR
+    core_dir = (core_dir or '').strip()
+    if core_dir and not os.path.isdir(os.path.join(core_dir, 'yt_dlp')):
+        core_dir = ''
+    if core_dir == _ACTIVE_CORE_DIR:
+        return True
+    old = _ACTIVE_CORE_DIR
+    _purge_ytdlp_modules()
+    if old and old in sys.path:
+        try:
+            sys.path.remove(old)
+        except ValueError:
+            pass
+    if core_dir:
+        sys.path.insert(0, core_dir)
+    _ACTIVE_CORE_DIR = core_dir
+    try:
+        importlib.invalidate_caches()
+        import yt_dlp  # noqa: F401
+        return True
+    except Exception:
+        if core_dir and core_dir in sys.path:
+            sys.path.remove(core_dir)
+        _ACTIVE_CORE_DIR = ''
+        _purge_ytdlp_modules()
+        return False
+
+
+def reset_to_bundled():
+    return configure_core('')
+
+
+def kernel_version(core_dir=''):
+    """返回 "版本号|1或0"（1 表示在线内核，0 表示内置）。"""
+    ok = configure_core(core_dir)
+    try:
+        from yt_dlp import version as v
+        ver = getattr(v, '__version__', '') or ''
+        return '%s|%d' % (ver, 1 if (ok and _ACTIVE_CORE_DIR) else 0)
+    except Exception:
+        return 'unknown|0'
 
 
 def _headers(info):
     headers = info.get('http_headers') or {}
-    # 只保留下载需要的请求头，避免把大对象或私有字段带过去
     keep = {}
     for key, value in headers.items():
         if not isinstance(value, str):
@@ -53,6 +108,7 @@ def _format_item(fmt):
         fps = float(fps) if fps is not None else 0
     except Exception:
         fps = 0
+    vcodec_s = (vcodec or '').lower()
     return {
         'url': url,
         'ext': fmt.get('ext') or '',
@@ -65,8 +121,47 @@ def _format_item(fmt):
         'hasVideo': has_video,
         'hasAudio': has_audio,
         'protocol': protocol,
+        'vcodec': vcodec_s[:24],
         'httpHeaders': _headers(fmt),
     }
+
+
+def _subtitles(info):
+    manual = info.get('subtitles') or {}
+    auto = info.get('automatic_captions') or {}
+    out = []
+    langs = list(manual.keys()) + [k for k in auto.keys() if k not in manual]
+
+    def rank(lang):
+        low = lang.lower()
+        if low.startswith('zh'):
+            return (0, 0 if 'hans' in low or low in ('zh-cn', 'zh') else 1, lang)
+        if low.startswith('en'):
+            return (1, 0, lang)
+        return (2, 0, lang)
+
+    langs.sort(key=rank)
+    for lang in langs[:25]:
+        entries = manual.get(lang) or auto.get(lang) or []
+        chosen = None
+        for ext in ('srt', 'vtt'):
+            for e in entries:
+                if e.get('ext') == ext and e.get('url'):
+                    chosen = e
+                    break
+            if chosen:
+                break
+        if not chosen:
+            continue
+        label = '%s%s' % (lang, '（自动）' if lang not in manual else '')
+        out.append({
+            'lang': lang,
+            'label': label,
+            'url': chosen.get('url'),
+            'ext': chosen.get('ext') or 'vtt',
+            'auto': lang not in manual,
+        })
+    return out
 
 
 def _entry_item(entry):
@@ -95,7 +190,7 @@ def _shape(info):
     if info.get('_type') in ('playlist', 'multi_video') or (info.get('entries') and not info.get('formats')):
         entries = []
         for entry in (info.get('entries') or []):
-            if len(entries) >= 40:
+            if len(entries) >= 100:
                 break
             item = _entry_item(entry)
             if item:
@@ -104,10 +199,13 @@ def _shape(info):
             'ok': True,
             'kind': 'playlist',
             'title': info.get('title') or '',
+            'description': (info.get('description') or '')[:6000],
             'site': info.get('extractor_key') or info.get('extractor') or '',
             'uploader': info.get('uploader') or info.get('channel') or '',
             'entries': entries,
             'formats': [],
+            'subtitles': [],
+            'tags': [],
         }
 
     formats = []
@@ -116,14 +214,12 @@ def _shape(info):
         item = _format_item(fmt)
         if not item:
             continue
-        # 同一 URL 去重
         key = (item['url'], item['ext'], item['height'])
         if key in seen:
             continue
         seen.add(key)
         formats.append(item)
 
-    # 有些站点只给一个顶层 url，没有 formats 列表
     if not formats and info.get('url'):
         top = {
             'url': info.get('url'),
@@ -143,10 +239,15 @@ def _shape(info):
         if item:
             formats.append(item)
 
+    tags = [str(t) for t in (info.get('tags') or []) if isinstance(t, str) and t.strip()][:30]
+
     return {
         'ok': True,
         'kind': 'video',
         'title': info.get('title') or '',
+        'description': (info.get('description') or '')[:6000],
+        'tags': tags,
+        'subtitles': _subtitles(info),
         'site': info.get('extractor_key') or info.get('extractor') or '',
         'uploader': info.get('uploader') or info.get('channel') or info.get('creator') or '',
         'duration': int(info.get('duration') or 0) if info.get('duration') else 0,
@@ -157,8 +258,9 @@ def _shape(info):
     }
 
 
-def extract(url, cookie=''):
-    """解析单个链接，返回 JSON 字符串。cookie 可为空。"""
+def extract(url, cookie='', cookie_file='', core_dir=''):
+    """解析单个链接，返回 JSON 字符串。"""
+    configure_core(core_dir)
     try:
         import yt_dlp
     except Exception as exc:  # noqa: BLE001
@@ -179,7 +281,13 @@ def extract(url, cookie=''):
     }
     cookie = (cookie or '').strip()
     if cookie:
+        if cookie.lower().startswith('cookie:'):
+            cookie = cookie.split(':', 1)[1].strip()
         options['http_headers'] = {'Cookie': cookie}
+    cookie_file = (cookie_file or '').strip()
+    if cookie_file and os.path.isfile(cookie_file):
+        options['cookiefile'] = cookie_file
+
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)

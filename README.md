@@ -8,29 +8,40 @@
 
 糯糯是一款开源免费的安卓链接解析下载工具。界面使用 [Miuix](https://github.com/compose-miuix-ui/miuix)（HyperOS 风格 Compose 组件库）构建，解析与下载内核基于 [YunX（云析）](https://github.com/CYQawa/YunX)，并内置 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 通用引擎。把分享链接粘贴进来，剩下的交给糯糯。
 
-## 功能
+- 当前版本：**v1.1.1**（`versionCode 3`）
+- 作者：**刘雨欣**（GitHub: [Moirania](https://github.com/Moirania)）
+- 仓库地址：https://github.com/Moirania/nuonuo-parse
 
-- 网盘分享解析：自动识别链接和提取码，浏览目录，获取直链并下载
-- 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号等平台的作品解析与批量下载
-- 通用视频解析：内置 yt-dlp 引擎，支持 YouTube、X（推特）、TikTok、Instagram 等上千个网站，可选清晰度、自动合并音轨
-- GitHub 仓库解析：浏览仓库、目录、Release 与代码文件，支持镜像加速下载
-- 账号登录（直接移植 YunX 原版源码）：网盘支持夸克、UC、迅雷、百度、139、123、115、光鸭、蓝奏云优享版、蓝奏云共 10 个平台；视频平台支持哔哩哔哩、抖音、小红书、快手、微博、AcFun、Pixiv、微信公众号。登录页、账号 ViewModel 与多账号管理逻辑直接来自 YunX 原项目源码，支持官方网页登录、扫码、手动粘贴 Cookie / Token、账号密码、短信验证码（迅雷另含应用内设备验证与网页登录兜底），登录态仅保存在本机
-- 多账号管理：支持同一平台多个账号，设主账号、修改备注、退出单个账号、添加新账号（添加前自动清理 WebView 残留登录态，避免把旧账号重复保存）
-- 解析页未登录直达登录：详情页「未登录」提示和报错页中涉及登录的提示都可以直接点击，跳转到对应平台的登录页
-- 剪贴板识别：打开 App 时如果剪贴板里有链接，解析页顶部会弹出提示，一键粘贴并解析
-- 下载目录：文件统一保存在 `/storage/emulated/0/Download/糯糯/`，在系统文件管理器的「下载」里就能找到
-- 下载完成直接打开：不用再去翻系统文件夹。已完成任务点卡片或「打开文件」即可调起对应应用（图片可直接在软件内查看并缩放）；点「所在目录」可跳转系统文件管理器目录
-- 二维码放大查看：赞赏码和 QQ 群二维码均可点击放大到全屏，支持双指缩放、双击放大和一键保存到相册（`Pictures/糯糯/`）
-- 多色重点高亮：禁止倒卖声明、使用帮助、关于、开源许可与作者的话均采用 6 种语义颜色加淡底高亮，声明内容更完整详细
-- 多线程分片下载：断点续传、任务暂停与继续、失败自动重试、限速、锁屏保持下载
-- 后台下载：前台服务 + 通知栏进度，点击通知直接回到下载页
-- 解析历史：最近解析记录保存在本地，点一下即可重新解析
-- 系统分享接入：从其他 App 分享文本到糯糯，自动填入并开始解析
-- 主题与外观：8 套预设配色、自定义主题色与调色风格、导入主题图片取色，支持浅色 / 深色 / 跟随系统
-- 自定义字体：导入 ttf / otf 字体文件替换默认的 Sarasa Mono SC，立即全局生效
-- 界面动效：页面切换、列表增删、展开收起、加载状态都有过渡动画
-- Miuix 设置页：分组卡片、开关与箭头设置项、登录入口与状态展示
-- 内置说明：使用帮助、想对用户说的话（原「作者的话」，含易性症与抑郁症科普与联系方式）、QQ 交流群、赞赏码、开源许可、关于与「开源免费 · 禁止倒卖」提示
+## 1.1.1 更新一览
+
+- **支持平台图标调整**：GitHub 移到原夸克的位置（第一个），夸克移到原 GitHub 的位置（最后一个）；微信图标换成经典绿底白双气泡圆角图标。
+- **默认字体更换为 Maple Mono CN**：默认使用 Maple Mono CN Regular 的常用字子集（GB2312 汉字 + 常用符号 + 补充常用字），等宽清晰、体积更小；仍可在设置中导入自己的 ttf / otf 字体。
+- **主题预设扩充为 10 套**：新增「落日珊瑚」「摩卡可可」，主题配色弹窗采用整齐的 5 列 × 2 行排布。
+- **与 YunX 一致的原版网盘文件夹预览和下载体验**：直接移植 YunX 原版分享详情页（`ShareDetailScreen`）、多选工具栏、文件操作面板、各网盘转存弹窗、在线预览页（`MediaPreviewScreen`，支持图片、视频、音频、文本与 Markdown）和取链弹窗（`DownloadLinkDialog`）。GitHub 详情页支持目录浏览、README 渲染、`forked from` 标识与刷新。
+- **视频文案一键复制，自动忽略 `#视频标签`**：解析出的视频结果页提供「复制文案（自动去#标签）」按钮，自动清理抖音/快手/B站话题标签、全角 `＃` 标签、小红书 `#话题[话题]#` 格式，保留正文换行并保护 `C#` 等写法，复制后提示去掉了几个标签。同时保留「复制标题」「分享文案」「分享直链」。
+- **链接解析成直链并分享给别人**：支持单链接与批量链接（一次最多 30 条）解析直链，默认只显示「含声音」格式（可切换全部），每条直链可一键复制、系统分享、生成高清二维码（支持点击放大、保存到相册）或直接下载。提示直链时效与防盗链注意事项。
+- **网页资源嗅探**：对未专门适配的网页抓取 HTML/JS 源码并配合轻量 WebView 网络拦截找出 `.mp4` / `.m3u8` 等媒体地址，支持复制、分享与下载。
+- **二维码识别**：从相册选择二维码图片即可解码，自动把里面的链接填入解析框（支持深色反色二维码）。
+- **Cookie 导入与 yt-dlp 内核在线更新**：支持导入浏览器导出的 `cookies.txt` 文件、粘贴 Netscape 文本或 Cookie 请求头，改善需要登录态的网站解析成功率；可一键从 PyPI 检查并下载最新 yt-dlp wheel 包，核对官方 SHA-256 后在应用内解压并热切换 Python 内核，失败自动回退内置版本，也可手动恢复内置内核。清晰度偏好（1080P / 720P 等）与「优先 H.264 编码」可在设置中调整；字幕自动转 SRT 保存到 `Download/糯糯/字幕/`，封面可直接下载。
+- **软件更新自动检测**：启动后自动检查 GitHub 最新 Release（可在设置中关闭），首页显示新版本横幅；支持下载进度显示、直连失败切换镜像加速、核对 APK SHA-256（GitHub asset digest 或 Release 说明中的校验值）与签名证书一致性，全部通过后才调起系统安装器；支持跳过某个版本。
+- **解析页与下载页细节改进**：视频/格式行首与行尾不再重复出现两个下载图标（行首改为播放/音频标识，行尾保留唯一下载入口）；下载页右上角原来的 `||`、`▶` 图标按钮已改为文字按钮「全部暂停」「全部继续」「清空」，一眼看懂用途；「最近解析」支持关键词搜索和「全部 / 网盘 / 视频 / 其他」筛选。
+- **全面屏手势与返回体验适配**：开启 Android 13+ 预测性返回回调。从屏幕边缘滑动返回时按优先级处理：先关闭弹窗/全屏预览、退出多选、退回网盘上一级目录，在「下载」「设置」页先切回解析首页；只有在解析首页空闲时才提示「再按一次退出糯糯」，2 秒内再次返回才退出，后台下载任务不中断。
+- **弹窗文案与多色高亮全面扩充**：禁止倒卖声明、使用帮助、想对用户说的话、关于糯糯、QQ 群、请作者喝杯奶茶、开源许可均补充了大量新内容，高亮规则扩充至数百条，并在软件内完整说明 YunX 原版预览与特色工具箱的用法。
+
+## 功能总览
+
+- 网盘分享解析：自动识别链接和提取码，浏览文件夹目录、多选文件、转存到自己的网盘、获取直链下载，以及图片 / 视频 / 音频 / 文本在线预览
+- 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号等平台的作品解析、文案去标签复制与批量下载
+- 通用视频解析：内置 yt-dlp 引擎，支持 YouTube、X（推特）、TikTok、Instagram 等上千个网站，可选清晰度、自动合并音轨、字幕转 SRT 与封面下载
+- GitHub 仓库解析：浏览仓库、目录、Release 与代码文件、README 预览，支持镜像加速下载
+- 账号登录（直接移植 YunX 原版源码）：网盘支持夸克、UC、迅雷、百度、139、123、115、光鸭、蓝奏云优享版、蓝奏云共 10 个平台；视频平台支持哔哩哔哩、抖音、小红书、快手、微博、AcFun、Pixiv、微信公众号。支持官方网页登录、扫码、手动粘贴 Cookie / Token、账号密码、短信验证码（迅雷另含应用内设备验证与网页登录兜底），登录态仅保存在本机
+- 多账号管理：支持同一平台多个账号，设主账号、修改备注、退出单个账号、添加新账号（添加前自动清理 WebView 残留登录态）
+- 剪贴板识别与系统分享：打开 App 时若剪贴板有链接会弹出提示一键解析；从其他 App 分享文本到糯糯会自动填入并解析
+- 下载目录与直接打开：文件统一保存在 `/storage/emulated/0/Download/糯糯/`，已完成任务可直接在软件内看图或调起系统应用打开，也可跳转所在目录
+- 下载引擎：多线程分片下载、断点续传、任务暂停与继续、失败自动重试、限速、前台服务与通知栏进度
+- 解析历史：本地保存最近解析记录，支持搜索与分类筛选
+- 主题与外观：10 套预设配色、自定义主题色与调色风格、导入主题图片取色，支持浅色 / 深色 / 跟随系统；默认字体 Maple Mono CN，支持导入自定义字体
+- 二维码查看与分享：赞赏码、QQ 群二维码与直链分享二维码均可放大、双指缩放、保存到相册
 
 ## 支持的平台
 
@@ -38,8 +49,8 @@
 
 | 平台 | 说明 |
 | --- | --- |
-| 夸克网盘 | 支持免转存取链（可关闭），游客模式下部分文件可直接下载 |
-| UC 网盘 | 支持直链解析，游客模式下部分文件可直接下载 |
+| GitHub | 仓库、目录、Release、代码文件浏览与 README 渲染、镜像加速下载（位于支持平台列表第一位） |
+| UC 网盘 | 支持直链解析、原版文件夹详情页，游客模式下部分文件可直接下载 |
 | 迅雷云盘 | 支持链接与口令解析 |
 | 百度网盘 | 支持 CDN 取流与 P2P 取流 |
 | 139 云盘 | 支持链接与口令解析 |
@@ -48,33 +59,25 @@
 | 光鸭云盘 | 支持链接解析 |
 | 蓝奏云优享版 | 支持链接解析 |
 | 蓝奏云 | 支持链接解析 |
-| GitHub | 仓库、目录、Release、代码文件浏览与下载 |
+| 夸克网盘 | 支持免转存取链（可关闭）、原版文件夹详情页，游客模式下部分文件可直接下载（位于支持平台列表最后一位） |
 
 ### 视频与图文
 
-抖音、小红书、快手、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。
+抖音、小红书、快手、微博、AcFun、哔哩哔哩、Pixiv、微信公众号，以及 yt-dlp 支持的上千个通用网站。
 
-### 通用引擎（yt-dlp）
+## 已知限制（请在使用前了解）
 
-YouTube、X（推特）、TikTok、Instagram 等上千个网站。解析结果会列出可选格式：
-
-- 自带音轨的视频：直接下载
-- 仅有画面的视频轨（mp4）：自动下载并合并最佳 m4a 音轨
-- 仅音频：单独下载
-
-通用引擎首次解析时会启动内置的 Python 运行时，需要稍等几秒；在国内访问 YouTube、X 等站点需要自备可用的网络环境。
-
-## 已知限制
-
-- Telegram、磁力链接与 BT 种子尚未合并进本版本。yt-dlp 只负责网页视频解析，磁力 / BT 需要额外的下载内核，后续会继续推进。
-- yt-dlp 依赖内置的 Python 运行时，目前只打包了 `arm64-v8a` 架构，且仅支持 Android 7.0 及以上。
-- 未登录时，网盘分享的文件列表仍可正常查看；夸克、UC 的部分文件可以游客直链下载，其余网盘在获取直链时会提示需要登录。小红书等需要登录态的视频平台同样会给出提示。
-- 本版本未包含在线视频播放器与云盘文件管理（上传、转存）界面；下载的视频与音频点击后直接交由系统播放器打开。
-- 仅支持 Android 7.0（API 24）及以上版本。
+- **Telegram、磁力链接与 BT 种子下载仍不支持**。yt-dlp 只负责网页视频解析，BT/磁力需要额外的下载内核。
+- **link-downloader 的部分桌面级功能未集成进手机包**：弹幕烧录进视频、本地 BT 下载引擎、直播录制、Telegram MTProto 客户端、Google Drive 网盘备份、AI 助手等功能并未移植进糯糯；本次集成的是手机端适用的直链分享、二维码生成/识别、批量解析、网页嗅探、Cookie 导入、清晰度偏好、字幕/封面下载和内核在线更新等能力。
+- **网页嗅探不解 DRM**：网页资源嗅探只能提取网页公开请求的普通媒体地址，无法破解 Widevine 等 DRM 加密流。
+- **直链有时效与防盗链**：解析出的直链通常绑定临时签名、IP 或 User-Agent，放久会过期；分享给别人时建议提醒对方尽快下载，部分链接还需带特定请求头才能下载。
+- **架构与网络要求**：yt-dlp 依赖内置 Python 运行时，目前只打包 `arm64-v8a` 架构，支持 Android 7.0（API 24）及以上。访问 YouTube、X、TikTok 等境外站点需要自备可用网络环境。
+- **字体子集限制**：内置 Maple Mono CN 为减小安装包体积做了子集化，遇到极个别生僻字时可在设置里导入完整字体文件替换。
+- **未做真机实测**：本版本通过了自动化编译、单元测试与界面测试、APK 解包与签名校验，但构建环境没有真机和模拟器 KVM 加速，YunX 原版在线预览播放、WebView 嗅探、yt-dlp 内核在线热切换和系统安装器调起等实机流程请以真机表现为准，遇到问题欢迎到 QQ 群反馈。
 
 ## 下载与安装
 
-请前往 [Releases](https://github.com/Moirania/nuonuo-parse/releases/latest) 下载最新的 APK 安装包，在手机上允许安装未知来源应用后安装即可。
+请前往 [Releases](https://github.com/Moirania/nuonuo-parse/releases/latest) 下载最新的 APK 安装包，在手机上允许安装未知来源应用后安装即可。1.1.0 与 1.1.1 使用同一签名证书，可直接覆盖安装；更早的 1.0.0 版本已从 Releases 下架。
 
 > 本软件为开源免费软件，禁止倒卖。如果你是通过付费购买、付费代装等任何形式拿到本软件的，说明你已经被骗了，请立刻联系卖家退款并向平台举报。
 
@@ -84,7 +87,7 @@ YouTube、X（推特）、TikTok、Instagram 等上千个网站。解析结果�
 
 - JDK 21
 - Android SDK：Platform 37.2（`compileSdk` 37，minor API level 2）、Build-Tools 37.0.0、Platform-Tools、NDK 28.2.13676358
-- Python 3.13（供 Chaquopy 构建 yt-dlp 依赖使用；可通过环境变量 `CHAQUOPY_BUILD_PYTHON` 指定解释器路径，不指定则使用 PATH 中的 `python3`）
+- Python 3.13（供 Chaquopy 构建 yt-dlp 依赖使用；可通过环境变量 `CHAQUOPY_BUILD_PYTHON` 指定解释器路径）
 - 可用的网络环境用于下载 Gradle 依赖与 pip 包
 
 构建步骤：
@@ -93,30 +96,28 @@ YouTube、X（推特）、TikTok、Instagram 等上千个网站。解析结果�
 git clone https://github.com/Moirania/nuonuo-parse.git
 cd nuonuo-parse
 export CHAQUOPY_BUILD_PYTHON=/path/to/python3.13
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
+生成的 Debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
-若 SDK 不在默认位置，请在项目根目录创建 `local.properties` 并写入 `sdk.dir=/path/to/android-sdk`。也可以直接设置环境变量 `ANDROID_HOME`。
-
-Release 构建需要签名密钥，通过环境变量 `NUONUO_KEYSTORE`、`NUONUO_KEYSTORE_PASSWORD`、`NUONUO_KEY_ALIAS`、`NUONUO_KEY_PASSWORD` 传入；未配置时会回退为 debug 签名。
+若 SDK 不在默认位置，请在项目根目录创建 `local.properties` 并写入 `sdk.dir=/path/to/android-sdk`，或设置环境变量 `ANDROID_HOME`。Release 构建通过 `NUONUO_KEYSTORE`、`NUONUO_KEYSTORE_PASSWORD`、`NUONUO_KEY_ALIAS`、`NUONUO_KEY_PASSWORD` 环境变量传入签名配置；未配置时会回退为 debug 签名（发布版请使用正式 keystore 以便老用户覆盖升级和应用内更新签名校验）。
 
 ## 项目结构
 
 ```text
 nuonuo-parse/
-├── app/                    # 应用模块：Miuix 界面、主题、弹窗与资源
+├── app/                    # 应用模块：Miuix 界面、主题、特色工具箱、更新检测与弹窗
 │   └── src/main/
 │       ├── kotlin/io/github/moirania/nuonuoparse/
-│       │   ├── ui/         # AppRoot、解析页、下载页、设置页、登录页、弹窗、主题
-│       │   ├── util/       # 剪贴板链接识别、存储权限申请
+│       │   ├── ui/         # AppRoot、解析页、下载页、设置页、登录页、特色工具弹窗、软件更新弹窗
+│       │   ├── util/       # 文案去标签、Cookie 存储、yt-dlp 内核更新、字幕转换、二维码与直链工具、应用更新
 │       │   ├── MainActivity.kt
 │       │   ├── NuonuoApp.kt
 │       │   └── AppPrefs.kt
-│       ├── python/         # yt-dlp 桥接脚本（Chaquopy）
-│       └── res/            # 字体、图标、二维码、启动图标
-├── engine/                 # 引擎模块：基于 YunX（云析）的解析与下载内核，含直接移植的 YunX 原版登录页与账号 ViewModel
+│       ├── python/         # yt-dlp 桥接脚本（Chaquopy，支持 Cookie 与内核热切换）
+│       └── res/            # Maple Mono CN 字体、二维码图片、启动图标
+├── engine/                 # 引擎模块：YunX 解析与下载内核，以及直接移植的 YunX 登录页、原版分享详情页、网盘转存与媒体预览源码
 ├── LICENSES/               # 第三方许可证全文
 ├── LICENSE                 # AGPL-3.0
 └── THIRD_PARTY_NOTICES.md  # 第三方组件说明
@@ -126,18 +127,21 @@ nuonuo-parse/
 
 - Kotlin 2.5、Jetpack Compose、Android Gradle Plugin 9.5
 - Miuix 0.9.5（`miuix-ui`、`miuix-preference`、`miuix-icons-symbol`）
-- Chaquopy 17.2.0 + Python 3.13 + yt-dlp 2026.12.12 + yt-dlp-ejs 0.9.0
+- Material3（YunX 原版详情/预览/登录页使用，由 `MiuixMaterialThemeBridge` 映射到 Miuix 配色）
+- Chaquopy 17.2.0 + Python 3.13 + yt-dlp 2026.12.12（支持在线更新）+ yt-dlp-ejs 0.9.0
 - Room 2.8、OkHttp 4.12、Kotlinx Coroutines / Serialization
+- Media3（ExoPlayer）1.4.1、Coil 3 3.0.4、multiplatform-markdown-renderer 0.35.0、ZXing Core 3.5.3
 - Gopeed 内核桥接（来自 YunX）
 
 ## 致谢
 
-- [YunX（云析）](https://github.com/CYQawa/YunX) — 解析与下载引擎，Copyright (C) 2026 CYQawa，AGPL-3.0
-- [link-downloader](https://github.com/MoyerZhang-Claude/link-downloader) — 产品形态、平台清单与登录流程参考，Copyright (C) MoyerZhang-Claude 及贡献者，GPL-3.0
+- [YunX（云析）](https://github.com/CYQawa/YunX) — 解析与下载引擎，以及原版登录页、网盘分享详情页、文件多选/转存与媒体在线预览界面源码，Copyright (C) 2026 CYQawa，AGPL-3.0
+- [link-downloader](https://github.com/MoyerZhang-Claude/link-downloader) — 特色功能设计参考（直链分享、二维码、批量解析、网页嗅探、Cookie 与内核更新思路），Copyright (C) MoyerZhang-Claude 及贡献者，GPL-3.0
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) 与 [yt-dlp-ejs](https://github.com/yt-dlp/ejs) — 通用视频解析引擎，The Unlicense
 - [Chaquopy](https://github.com/chaquo/chaquopy) — 在 Android 上运行 Python，MIT
 - [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格 Compose 组件库，Apache-2.0
-- [Sarasa Gothic（更纱黑体）](https://github.com/be5invis/Sarasa-Gothic) — 默认界面字体，SIL OFL 1.1
+- [Maple Mono](https://github.com/subframe7536/maple-font) — 默认界面字体 Maple Mono CN，SIL OFL 1.1
+- [Media3](https://github.com/androidx/media)、[Coil](https://github.com/coil-kt/coil)、[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)、[ZXing](https://github.com/zxing/zxing) — Apache-2.0
 
 ## 许可协议
 

@@ -5,6 +5,7 @@
  */
 package io.github.moirania.nuonuoparse.ui.login
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -133,6 +135,7 @@ fun rememberVideoAccountViewModel(): VideoAccountViewModel {
  */
 @Composable
 fun YunxLoginHost(target: LoginTarget, onClose: () -> Unit) {
+    BackHandler { onClose() }
     MiuixMaterialThemeBridge {
         Box(modifier = Modifier.fillMaxSize()) {
             when (target) {
@@ -146,7 +149,7 @@ fun YunxLoginHost(target: LoginTarget, onClose: () -> Unit) {
 }
 
 @Composable
-private fun MiuixMaterialThemeBridge(content: @Composable () -> Unit) {
+internal fun MiuixMaterialThemeBridge(content: @Composable () -> Unit) {
     val m = MiuixTheme.colorScheme
     val dark = (m.background.red + m.background.green + m.background.blue) < 1.5f
     val base = if (dark) darkColorScheme() else lightColorScheme()
@@ -155,11 +158,45 @@ private fun MiuixMaterialThemeBridge(content: @Composable () -> Unit) {
         onPrimary = m.onPrimary,
         primaryContainer = m.primaryContainer,
         onPrimaryContainer = m.onPrimaryContainer,
+        secondaryContainer = m.tertiaryContainer,
+        onSecondaryContainer = m.onTertiaryContainer,
+        tertiaryContainer = m.tertiaryContainer,
+        onTertiaryContainer = m.onTertiaryContainer,
         background = m.background,
+        onBackground = m.onBackground,
         surface = m.surface,
+        onSurface = m.onSurface,
         surfaceVariant = m.surfaceVariant,
+        onSurfaceVariant = m.onSurfaceVariantSummary,
+        surfaceContainer = m.surfaceContainer,
+        surfaceContainerLow = m.background,
+        surfaceContainerHigh = m.surfaceContainerHigh,
+        surfaceContainerHighest = m.surfaceContainerHighest,
+        outlineVariant = m.dividerLine,
+        error = m.error,
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    val miuixFont = MiuixTheme.textStyles.body2.fontFamily
+    val materialTypography = remember(miuixFont) {
+        val b = Typography()
+        b.copy(
+            displayLarge = b.displayLarge.copy(fontFamily = miuixFont),
+            displayMedium = b.displayMedium.copy(fontFamily = miuixFont),
+            displaySmall = b.displaySmall.copy(fontFamily = miuixFont),
+            headlineLarge = b.headlineLarge.copy(fontFamily = miuixFont),
+            headlineMedium = b.headlineMedium.copy(fontFamily = miuixFont),
+            headlineSmall = b.headlineSmall.copy(fontFamily = miuixFont),
+            titleLarge = b.titleLarge.copy(fontFamily = miuixFont),
+            titleMedium = b.titleMedium.copy(fontFamily = miuixFont),
+            titleSmall = b.titleSmall.copy(fontFamily = miuixFont),
+            bodyLarge = b.bodyLarge.copy(fontFamily = miuixFont),
+            bodyMedium = b.bodyMedium.copy(fontFamily = miuixFont),
+            bodySmall = b.bodySmall.copy(fontFamily = miuixFont),
+            labelLarge = b.labelLarge.copy(fontFamily = miuixFont),
+            labelMedium = b.labelMedium.copy(fontFamily = miuixFont),
+            labelSmall = b.labelSmall.copy(fontFamily = miuixFont),
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = materialTypography, content = content)
 }
 
 @Composable

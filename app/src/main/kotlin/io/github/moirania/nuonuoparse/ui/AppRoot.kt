@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -32,6 +33,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +51,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yunx.app.data.db.AppDatabase
 import com.yunx.app.data.download.DownloadManagerHolder
 import com.yunx.app.ui.SnackbarController
+import com.yunx.app.ui.preview.MediaPreviewScreen
+import com.yunx.app.ui.preview.PreviewLauncher
+import com.yunx.app.ui.theme.ThemeController
 import com.yunx.app.ui.viewmodel.DownloadViewModel
 import com.yunx.app.ui.viewmodel.ResolveViewModel
 import com.yunx.app.util.StorageDirs
@@ -56,9 +61,11 @@ import io.github.moirania.nuonuoparse.AppEvents
 import io.github.moirania.nuonuoparse.AppPrefs
 import io.github.moirania.nuonuoparse.AppTab
 import io.github.moirania.nuonuoparse.ui.dialogs.AntiResaleDialog
+import io.github.moirania.nuonuoparse.ui.dialogs.AppUpdateDialog
 import io.github.moirania.nuonuoparse.ui.downloads.DownloadsScreen
 import io.github.moirania.nuonuoparse.ui.login.LoginTarget
 import io.github.moirania.nuonuoparse.ui.login.YunxLoginHost
+import io.github.moirania.nuonuoparse.ui.login.MiuixMaterialThemeBridge
 import io.github.moirania.nuonuoparse.ui.parse.ParseScreen
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpController
 import io.github.moirania.nuonuoparse.ui.settings.SettingsScreen
@@ -66,7 +73,9 @@ import io.github.moirania.nuonuoparse.ui.theme.NuonuoTheme
 import io.github.moirania.nuonuoparse.util.ClipboardLink
 import io.github.moirania.nuonuoparse.util.ClipboardLinkDetector
 import io.github.moirania.nuonuoparse.util.StoragePermissionGate
+import io.github.moirania.nuonuoparse.util.AppUpdateController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.NavigationBar
@@ -134,6 +143,15 @@ fun AppRoot() {
         var loginTarget by remember { mutableStateOf<LoginTarget?>(null) }
         var loginRevision by remember { mutableIntStateOf(0) }
         val snackbarHostState = remember { SnackbarHostState() }
+        val appUpdateController = remember { AppUpdateController(context) }
+        var lastBackPressedAt by remember { mutableLongStateOf(0L) }
+        val previewRequest by PreviewLauncher.request.collectAsState()
+
+        LaunchedEffect(Unit) {
+            ThemeController.init(context)
+            delay(1800)
+            appUpdateController.check(manual = false)
+        }
 
         // 通知点击 / 外部入口切换 Tab
         LaunchedEffect(Unit) {
@@ -212,6 +230,26 @@ fun AppRoot() {
         val downloadIcon = remember { MiuixIcons.Symbol.Download.toImageVector() }
         val settingsIcon = remember { MiuixIcons.Symbol.Settings.toImageVector() }
 
+        // 全面屏手势返回分级：弹窗/预览/详情页由各自子组件优先消费；非首页 Tab 先切回解析页；在首页空闲时二次返回才退出并给出提示
+        BackHandler(enabled = true) {
+            when {
+                tab != AppTab.PARSE -> tab = AppTab.PARSE
+                else -> {
+                    val now = System.currentTimeMillis()
+                    if (now - lastBackPressedAt < 2000L) {
+                        context.findActivity()?.finish()
+                    } else {
+                        lastBackPressedAt = now
+                        android.widget.Toast.makeText(
+                            context,
+                            "再按一次退出糯糯（正在下载的任务会在后台继续）",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            }
+        }
+
         loginTarget?.let { target ->
             YunxLoginHost(
                 target = target,
@@ -220,6 +258,17 @@ fun AppRoot() {
                     loginRevision++
                 },
             )
+            return@NuonuoTheme
+        }
+
+        // 在线预览页（与 YunX 同一套 MediaPreviewScreen：图片缩放翻页、ExoPlayer 流式播放、文本/Markdown 预览）
+        if (previewRequest != null) {
+            MiuixMaterialThemeBridge {
+                MediaPreviewScreen(
+                    request = previewRequest!!,
+                    onClose = { PreviewLauncher.dismiss() },
+                )
+            }
             return@NuonuoTheme
         }
 
@@ -290,6 +339,7 @@ fun AppRoot() {
                             onOpenLogin = { target ->
                                 if (target != null) loginTarget = target else tab = AppTab.SETTINGS
                             },
+                            updateController = appUpdateController,
                         )
 
                         AppTab.DOWNLOADS -> DownloadsScreen(viewModel = downloadViewModel)
@@ -325,6 +375,7 @@ fun AppRoot() {
                             onShowAntiResale = { showAntiResale = true },
                             onOpenLogin = { target -> loginTarget = target },
                             loginRevision = loginRevision,
+                            updateController = appUpdateController,
                         )
                     }
                 }
@@ -337,6 +388,7 @@ fun AppRoot() {
                         showAntiResale = false
                     },
                 )
+                AppUpdateDialog(controller = appUpdateController)
             }
         }
     }

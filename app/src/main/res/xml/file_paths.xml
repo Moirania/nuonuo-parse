@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <cache-path name="cache_logs" path="logs/" />
+    <files-path name="files_crash" path="crash/" />
+    <external-path name="downloads" path="Download/" />
     <external-path name="external_root" path="." />
+    <external-files-path name="external_files" path="." />
+    <cache-path name="apk_update_cache" path="apk_update/" />
 </paths>

@@ -57,4 +57,14 @@ class AppPrefs(context: Context) {
     var dismissedClipboardLink: String?
         get() = prefs.getString("dismissed_clipboard_link", null)
         set(value) = prefs.edit().putString("dismissed_clipboard_link", value).apply()
+
+    /** 通用解析清晰度上限偏好：0 = 自动最高，其余为 1080 / 720 / 480 / 360 */
+    var preferredMaxHeight: Int
+        get() = prefs.getInt("preferred_max_height", 0)
+        set(value) = prefs.edit().putInt("preferred_max_height", value).apply()
+
+    /** 通用解析优先 H.264（mp4/avc1），兼容合轨与更多设备播放器 */
+    var preferH264: Boolean
+        get() = prefs.getBoolean("prefer_h264", true)
+        set(value) = prefs.edit().putBoolean("prefer_h264", value).apply()
 }

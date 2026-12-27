@@ -24,8 +24,9 @@ import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import java.io.File
 
-/** 全局默认字体：Sarasa Mono SC Regular。 */
-val SarasaMono: FontFamily = FontFamily(Font(R.font.sarasa_mono_sc, FontWeight.Normal))
+/** 全局默认字体：Maple Mono CN Regular。 */
+const val DEFAULT_FONT_LABEL = "Maple Mono CN（默认）"
+val MapleMono: FontFamily = FontFamily(Font(R.font.maple_mono_cn, FontWeight.Normal))
 
 /** 主题预设。seedColor 用于生成整套 Miuix 配色；香蕉牛奶保留手调的浅色/深色方案。 */
 data class ThemePreset(
@@ -92,6 +93,20 @@ val ThemePresets: List<ThemePreset> = listOf(
         description = "深一点的蓝紫色，夜里很舒服",
         seedColor = Color(0xFF5B6FA8),
         paletteStyle = ThemePaletteStyle.Expressive,
+    ),
+    ThemePreset(
+        id = "sunset_coral",
+        name = "落日珊瑚",
+        description = "暖洋洋的珊瑚红，像傍晚的海边晚霞",
+        seedColor = Color(0xFFE85D4A),
+        paletteStyle = ThemePaletteStyle.Expressive,
+    ),
+    ThemePreset(
+        id = "mocha",
+        name = "摩卡可可",
+        description = "醇厚温润的可可棕，低调又耐看",
+        seedColor = Color(0xFF9C6B4F),
+        paletteStyle = ThemePaletteStyle.Neutral,
     ),
 )
 
@@ -184,15 +199,15 @@ private fun appTextStyles(fontFamily: FontFamily): TextStyles {
     )
 }
 
-/** 按偏好加载自定义字体；文件不存在或不是有效字体时回退到内置 Sarasa Mono SC。 */
+/** 按偏好加载自定义字体；文件不存在或不是有效字体时回退到内置 Maple Mono CN。 */
 fun loadFontFamily(path: String?): FontFamily {
-    if (path.isNullOrBlank()) return SarasaMono
+    if (path.isNullOrBlank()) return MapleMono
     val file = File(path)
-    if (!file.isFile) return SarasaMono
+    if (!file.isFile) return MapleMono
     return runCatching {
         val typeface = Typeface.createFromFile(file)
         FontFamily(typeface)
-    }.getOrNull() ?: SarasaMono
+    }.getOrNull() ?: MapleMono
 }
 
 /** 校验一个字体文件是否可用（导入时先试加载，避免把坏文件设成全局字体）。 */

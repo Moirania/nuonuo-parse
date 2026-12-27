@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import io.github.moirania.nuonuoparse.util.CookieStore
+import io.github.moirania.nuonuoparse.util.KernelUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,7 @@ data class YtDlpFormat(
     val hasVideo: Boolean,
     val hasAudio: Boolean,
     val protocol: String,
+    val vcodec: String = "",
     val httpHeaders: Map<String, String>,
 )
 
@@ -42,9 +45,20 @@ data class YtDlpEntry(
     val duration: Int,
 )
 
+data class YtDlpSubtitle(
+    val lang: String,
+    val label: String,
+    val url: String,
+    val ext: String,
+    val auto: Boolean,
+)
+
 data class YtDlpInfo(
     val kind: String,
     val title: String,
+    val description: String = "",
+    val tags: List<String> = emptyList(),
+    val subtitles: List<YtDlpSubtitle> = emptyList(),
     val site: String,
     val uploader: String,
     val duration: Int,
@@ -63,6 +77,8 @@ object YtDlpEngine {
     @Volatile
     private var broken = false
 
+    private val callLock = Any()
+
     @Synchronized
     private fun ensureStarted(context: Context) {
         if (started) return
@@ -72,7 +88,6 @@ object YtDlpEngine {
         started = true
     }
 
-    /** 是否可用（在 IO 线程调用；首次会启动 Python，耗时稍长）。 */
     fun isAvailable(context: Context): Boolean {
         if (broken) return false
         return runCatching {
@@ -84,12 +99,18 @@ object YtDlpEngine {
         }
     }
 
-    suspend fun extract(context: Context, url: String, cookie: String = ""): Result<YtDlpInfo> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                ensureStarted(context)
+    suspend fun extract(
+        context: Context,
+        url: String,
+        cookie: String = "",
+        cookieFile: String = "",
+    ): Result<YtDlpInfo> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureStarted(context)
+            synchronized(callLock) {
                 val module = Python.getInstance().getModule("nuonuo_ytdlp")
-                val raw = module.callAttr("extract", url, cookie).toString()
+                val coreDir = KernelUpdater.activeCoreDirOrEmpty(context)
+                val raw = module.callAttr("extract", url, cookie, cookieFile, coreDir).toString()
                 val json = JSONObject(raw)
                 if (!json.optBoolean("ok", false)) {
                     throw IllegalStateException(json.optString("error").ifBlank { "解析失败，请检查链接" })
@@ -97,6 +118,31 @@ object YtDlpEngine {
                 parseInfo(json)
             }
         }
+    }
+
+    /** 当前实际加载的 yt-dlp 版本（version to 是否为在线覆盖内核）。 */
+    suspend fun kernelVersion(context: Context): Pair<String, Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureStarted(context)
+            synchronized(callLock) {
+                val module = Python.getInstance().getModule("nuonuo_ytdlp")
+                val raw = module.callAttr("kernel_version", KernelUpdater.activeCoreDirOrEmpty(context)).toString()
+                val parts = raw.split('|')
+                (parts.getOrElse(0) { KernelUpdater.BUILT_IN_VERSION }) to (parts.getOrNull(1) == "1")
+            }
+        }.getOrDefault(KernelUpdater.BUILT_IN_VERSION to false)
+    }
+
+    suspend fun restoreBuiltInKernel(context: Context): Boolean = withContext(Dispatchers.IO) {
+        KernelUpdater.restoreBuiltIn(context)
+        runCatching {
+            ensureStarted(context)
+            synchronized(callLock) {
+                Python.getInstance().getModule("nuonuo_ytdlp").callAttr("reset_to_bundled")
+            }
+            true
+        }.getOrDefault(false)
+    }
 
     private fun parseInfo(json: JSONObject): YtDlpInfo {
         val formats = mutableListOf<YtDlpFormat>()
@@ -126,6 +172,7 @@ object YtDlpEngine {
                 hasVideo = item.optBoolean("hasVideo"),
                 hasAudio = item.optBoolean("hasAudio"),
                 protocol = item.optString("protocol"),
+                vcodec = item.optString("vcodec"),
                 httpHeaders = headers,
             )
         }
@@ -142,9 +189,32 @@ object YtDlpEngine {
                 duration = item.optInt("duration"),
             )
         }
+        val subtitles = mutableListOf<YtDlpSubtitle>()
+        val subArray = json.optJSONArray("subtitles") ?: JSONArray()
+        for (i in 0 until subArray.length()) {
+            val item = subArray.optJSONObject(i) ?: continue
+            val url = item.optString("url")
+            if (url.isBlank()) continue
+            subtitles += YtDlpSubtitle(
+                lang = item.optString("lang"),
+                label = item.optString("label").ifBlank { item.optString("lang") },
+                url = url,
+                ext = item.optString("ext").ifBlank { "vtt" },
+                auto = item.optBoolean("auto"),
+            )
+        }
+        val tags = mutableListOf<String>()
+        val tagArray = json.optJSONArray("tags") ?: JSONArray()
+        for (i in 0 until tagArray.length()) {
+            val t = tagArray.optString(i)
+            if (t.isNotBlank()) tags += t
+        }
         return YtDlpInfo(
             kind = json.optString("kind"),
             title = json.optString("title"),
+            description = json.optString("description"),
+            tags = tags,
+            subtitles = subtitles,
             site = json.optString("site"),
             uploader = json.optString("uploader"),
             duration = json.optInt("duration"),
@@ -164,7 +234,7 @@ sealed interface GenericState {
     data class Playlist(val url: String, val info: YtDlpInfo) : GenericState
 }
 
-/** 通用解析的界面状态持有者（跨 Tab 保留结果）。 */
+/** 通用解析的界面状态持有者（跨 Tab 保留结果），自动附带已导入的网站 Cookie。 */
 class YtDlpController(context: Context) {
 
     private val appContext = context.applicationContext
@@ -181,8 +251,10 @@ class YtDlpController(context: Context) {
         if (trimmed.isEmpty()) return
         lastUrl = trimmed
         state = GenericState.Loading(trimmed)
+        val cookie = CookieStore.header(appContext)
+        val cookieFile = CookieStore.activeCookieFilePath(appContext)
         scope.launch {
-            val result = YtDlpEngine.extract(appContext, trimmed)
+            val result = YtDlpEngine.extract(appContext, trimmed, cookie = cookie, cookieFile = cookieFile)
             state = result.fold(
                 onSuccess = { info ->
                     if (info.kind == "playlist" && info.entries.isNotEmpty()) {

@@ -71,6 +71,7 @@ import com.yunx.app.data.network.video.VideoPlatform
 import com.yunx.app.ui.viewmodel.ResolveUiState
 import com.yunx.app.ui.viewmodel.ResolveViewModel
 import io.github.moirania.nuonuoparse.R
+import io.github.moirania.nuonuoparse.BuildConfig
 import io.github.moirania.nuonuoparse.ui.components.formatDuration
 import io.github.moirania.nuonuoparse.ui.components.formatRelativeTime
 import io.github.moirania.nuonuoparse.ui.components.formatSize
@@ -114,6 +115,27 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableIntStateOf
+import io.github.moirania.nuonuoparse.AppPrefs
+import io.github.moirania.nuonuoparse.ui.tools.BatchResolveDialog
+import io.github.moirania.nuonuoparse.ui.tools.CookieManageDialog
+import io.github.moirania.nuonuoparse.ui.tools.DirectLinkDialog
+import io.github.moirania.nuonuoparse.ui.tools.KernelUpdateDialog
+import io.github.moirania.nuonuoparse.ui.tools.MediaLinksShareDialog
+import io.github.moirania.nuonuoparse.ui.tools.WebSniffDialog
+import io.github.moirania.nuonuoparse.ui.tools.YtDlpFormatShareDialog
+import io.github.moirania.nuonuoparse.util.AppUpdateController
+import io.github.moirania.nuonuoparse.util.CaptionCleaner
+import io.github.moirania.nuonuoparse.util.DirectLinkHelper
+import io.github.moirania.nuonuoparse.util.SubtitleCoverSaver
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Play
 
 @Composable
 fun ParseScreen(
@@ -131,6 +153,7 @@ fun ParseScreen(
     onClearHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenLogin: (LoginTarget?) -> Unit = {},
+    updateController: AppUpdateController? = null,
 ) {
     val state = viewModel.uiState
     val genericState = ytDlpController.state
@@ -284,6 +307,7 @@ fun ParseScreen(
                         },
                         onDeleteHistory = onDeleteHistory,
                         onClearHistory = onClearHistory,
+                        updateController = updateController,
                     )
 
                     ResolveUiState.Loading -> LoadingContent(
@@ -326,7 +350,7 @@ fun ParseScreen(
         }
     }
 
-    DownloadLinkDialog(viewModel)
+    YunxDownloadLinkDialogHost(viewModel)
     BatchProgressDialog(viewModel)
 }
 
@@ -348,10 +372,31 @@ private fun InputContent(
     onHistoryClick: (HistoryEntity) -> Unit,
     onDeleteHistory: (HistoryEntity) -> Unit,
     onClearHistory: () -> Unit,
+    updateController: AppUpdateController? = null,
 ) {
+    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val clipboard = LocalClipboardManager.current
     var copiedHint by remember { mutableStateOf(false) }
+    var showDirectLink by remember { mutableStateOf(false) }
+    var showBatch by remember { mutableStateOf(false) }
+    var showSniff by remember { mutableStateOf(false) }
+    var showKernel by remember { mutableStateOf(false) }
+    var showCookie by remember { mutableStateOf(false) }
+    var historyQuery by remember { mutableStateOf("") }
+    var historyFilter by remember { mutableIntStateOf(0) }
+
+    val qrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val decoded = runCatching { DirectLinkHelper.decodeQrFromUri(context, uri) }.getOrNull()
+            if (!decoded.isNullOrBlank()) {
+                onInputTextChange(decoded)
+                Toast.makeText(context, "已识别二维码并填入链接，点「解析一下」即可", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "没识别出二维码（圆形小程序码不支持），请换清晰、四周留白的方形二维码图", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -534,6 +579,96 @@ private fun InputContent(
         }
 
         item {
+            val pendingUpdate = updateController?.availableUpdate
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                if (pendingUpdate != null) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clickable { updateController.openDialogForAvailable() },
+                        insideMargin = PaddingValues(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "发现新版本 ${pendingUpdate.release.tagName}",
+                                    style = MiuixTheme.textStyles.title4,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "当前 ${BuildConfig.VERSION_NAME} · 点这里查看更新内容、下载并安装",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                            Icon(
+                                imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronForward),
+                                contentDescription = "查看更新",
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+
+                Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(12.dp)) {
+                    Text(
+                        text = "特色工具（参考 link-downloader）",
+                        style = MiuixTheme.textStyles.subtitle,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val tiles = listOf(
+                        Triple("链接转直链分享", """解析 mp4/m3u8 直链
+复制、分享、二维码""", { showDirectLink = true }),
+                        Triple("批量解析链接", """一次粘贴多条链接
+汇总可分享直链""", { showBatch = true }),
+                        Triple("网页资源嗅探", """从未专门适配的网页
+里找出视频地址""", { showSniff = true }),
+                        Triple("识别二维码", """从相册选二维码图片
+自动读出链接填入""", { runCatching { qrPicker.launch("image/*") } }),
+                    )
+                    for (rowIndex in 0 until 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            tiles.subList(rowIndex * 2, rowIndex * 2 + 2).forEach { (title, sub, action) ->
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                        .clickable { action() }
+                                        .padding(11.dp),
+                                ) {
+                                    Text(title, style = MiuixTheme.textStyles.title4, color = MiuixTheme.colorScheme.primary)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(sub, style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                            }
+                        }
+                        if (rowIndex == 0) Spacer(Modifier.height(8.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(text = "Cookie 导入", onClick = { showCookie = true }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "解析内核更新", onClick = { showKernel = true }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "检查应用更新", onClick = {
+                            if (updateController != null) updateController.openDialogForAvailable()
+                            else Toast.makeText(context, "更新组件未初始化", Toast.LENGTH_SHORT).show()
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                    }
+                }
+            }
+        }
+
+        item {
             SmallTitle(text = "支持的平台")
             Card(
                 modifier = Modifier
@@ -624,13 +759,56 @@ private fun InputContent(
                     )
                 }
             } else {
+                val filteredHistory = remember(history, historyQuery, historyFilter) {
+                    history.filter { entry ->
+                        val typeOk = when (historyFilter) {
+                            1 -> entry.sourceType == "DRIVE"
+                            2 -> entry.sourceType == "VIDEO"
+                            3 -> entry.sourceType != "DRIVE" && entry.sourceType != "VIDEO"
+                            else -> true
+                        }
+                        val q = historyQuery.trim()
+                        val qOk = q.isBlank() || entry.title.contains(q, ignoreCase = true) || entry.link.contains(q, ignoreCase = true)
+                        typeOk && qOk
+                    }
+                }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    history.take(8).forEach { entry ->
+                    TextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "搜索历史（标题或链接）",
+                        useLabelAsPlaceholder = true,
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("全部", "网盘", "视频", "其他").forEachIndexed { idx, label ->
+                            val selected = historyFilter == idx
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable { historyFilter = idx }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(label, style = MiuixTheme.textStyles.footnote2,
+                                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceSecondary)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (filteredHistory.isEmpty()) {
+                        Text("没有匹配的记录", modifier = Modifier.padding(vertical = 10.dp),
+                            style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    filteredHistory.take(30).forEach { entry ->
                         val logo = historyLogo(entry.sourceType, entry.platform)
                         ArrowPreference(
                             title = entry.title.ifBlank { entry.link },
@@ -681,6 +859,41 @@ private fun InputContent(
             }
         }
     }
+
+    if (showDirectLink) {
+        DirectLinkDialog(
+            show = showDirectLink,
+            initialUrl = "",
+            onDismiss = { showDirectLink = false },
+        )
+    }
+    if (showBatch) {
+        BatchResolveDialog(
+            show = showBatch,
+            initialText = inputText,
+            onDismiss = { showBatch = false },
+        )
+    }
+    if (showSniff) {
+        WebSniffDialog(
+            show = showSniff,
+            initialUrl = inputText,
+            onDismiss = { showSniff = false },
+        )
+    }
+    if (showKernel) {
+        KernelUpdateDialog(
+            show = showKernel,
+            onDismiss = { showKernel = false },
+        )
+    }
+    if (showCookie) {
+        CookieManageDialog(
+            show = showCookie,
+            onDismiss = { showCookie = false },
+        )
+    }
+
 }
 
 @Composable
@@ -878,250 +1091,12 @@ private fun DetailContent(
     state: ResolveUiState.Detail,
     onOpenLogin: (LoginTarget) -> Unit = {},
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val platform = viewModel.sharePlatform
-    val files = state.files
-    val multi = viewModel.multiSelectMode
-    val selectedCount = viewModel.selected.size
-
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = state.session.title.ifBlank { platform.displayName },
-            navigationIcon = {
-                IconButton(onClick = {
-                    if (multi) viewModel.exitMultiSelect() else viewModel.navigateBack()
-                }) {
-                    Icon(
-                        imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronBackward),
-                        contentDescription = "返回",
-                    )
-                }
-            },
-            actions = {
-                if (files.isNotEmpty()) {
-                    TextButton(
-                        text = if (multi) "取消" else "多选",
-                        onClick = {
-                            if (multi) {
-                                viewModel.exitMultiSelect()
-                            } else {
-                                viewModel.enterMultiSelect(files.first())
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            },
-            scrollBehavior = scrollBehavior,
-        )
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(bottom = 16.dp),
-        ) {
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                    insideMargin = PaddingValues(14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(sharePlatformLogo(platform)),
-                            contentDescription = platform.displayName,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = platform.displayName,
-                                style = MiuixTheme.textStyles.title4,
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            if (viewModel.isGuest) {
-                                Text(
-                                    text = "未登录 · 点这里去登录（登录后取链更稳、画质更高）",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            val key = platform.toNetdiskLoginKey()
-                                            if (key != null) onOpenLogin(LoginTarget.Netdisk(key, false))
-                                        }
-                                        .padding(vertical = 4.dp),
-                                )
-                            } else {
-                                Text(
-                                    text = "已登录 · 支持取直链下载",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (viewModel.pathNames.isNotEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = "返回上一级",
-                            summary = "当前路径：根目录 / " + viewModel.pathNames.joinToString(" / "),
-                            startAction = {
-                                Icon(
-                                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Folder),
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.primary,
-                                )
-                            },
-                            onClick = { viewModel.goBack() },
-                        )
-                    }
-                }
-            }
-
-            item {
-                SmallTitle(text = if (files.isEmpty()) "文件" else "文件（${files.size}）")
-            }
-
-            if (files.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        insideMargin = PaddingValues(20.dp),
-                    ) {
-                        Text(
-                            text = "这里空空的，没有文件。",
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            } else {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                    ) {
-                        files.forEach { file ->
-                            val isMore = file.fid.startsWith("github:more_")
-                            val checked = viewModel.selected.any { it.fid == file.fid }
-                            ArrowPreference(
-                                title = when {
-                                    isMore -> file.fname.ifBlank { "加载更多" }
-                                    file.fname.isBlank() -> "未命名"
-                                    else -> file.fname
-                                },
-                                summary = when {
-                                    isMore -> "点击继续加载"
-                                    file.isdir -> "文件夹 · 点开看看"
-                                    else -> formatSize(file.fsize)
-                                },
-                                startAction = {
-                                    if (multi && !isMore) {
-                                        Checkbox(
-                                            state = ToggleableState(checked),
-                                            onClick = { viewModel.toggleSelect(file) },
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = rememberSymbolIcon(
-                                                if (file.isdir) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
-                                            ),
-                                            contentDescription = null,
-                                            tint = if (file.isdir) {
-                                                MiuixTheme.colorScheme.primary
-                                            } else {
-                                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                            },
-                                        )
-                                    }
-                                },
-                                endActions = if (!multi && !isMore) {
-                                    {
-                                        IconButton(
-                                            onClick = {
-                                                if (file.isdir) {
-                                                    viewModel.downloadFolder(file)
-                                                } else {
-                                                    viewModel.fetchDownloadLink(file)
-                                                }
-                                            },
-                                            minWidth = 36.dp,
-                                            minHeight = 36.dp,
-                                        ) {
-                                            Icon(
-                                                imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Download),
-                                                contentDescription = if (file.isdir) "下载整个文件夹" else "下载",
-                                                modifier = Modifier.size(20.dp),
-                                                tint = MiuixTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    {}
-                                },
-                                onClick = {
-                                    when {
-                                        isMore -> viewModel.openFolder(file)
-                                        multi -> viewModel.toggleSelect(file)
-                                        file.isdir -> viewModel.openFolder(file)
-                                        else -> viewModel.fetchDownloadLink(file)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (multi) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MiuixTheme.colorScheme.surface)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    text = "全选",
-                    onClick = { viewModel.toggleSelectAll(files.filterNot { it.fid.startsWith("github:more_") }) },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = { viewModel.batchDownload() },
-                    enabled = selectedCount > 0 && !viewModel.isBatchWorking,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text("下载所选（$selectedCount）", style = MiuixTheme.textStyles.button)
-                }
-            }
-        }
-    }
+    YunxShareDetailHost(
+        viewModel = viewModel,
+        session = state.session,
+        files = state.files,
+        onOpenLogin = onOpenLogin,
+    )
 }
 
 /* ------------------------------------------------------------------ */
@@ -1133,8 +1108,11 @@ private fun VideoContent(
     viewModel: ResolveViewModel,
     state: ResolveUiState.Video,
 ) {
+    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val result = state.result
+    var showLinksShare by remember { mutableStateOf(false) }
+    var expandText by remember { mutableStateOf(false) }
     val videos = result.medias.filter { it.kind == VideoMediaKind.VIDEO }
     val images = result.medias.filter { it.kind == VideoMediaKind.IMAGE }
     val audios = result.medias.filter { it.kind == VideoMediaKind.AUDIO }
@@ -1217,14 +1195,63 @@ private fun VideoContent(
                     }
                     if (result.text.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = result.text,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                            maxLines = 5,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = result.text,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                                maxLines = if (expandText) Int.MAX_VALUE else 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (result.text.length > 90) {
+                            TextButton(
+                                text = if (expandText) "收起文案" else "展开全文",
+                                onClick = { expandText = !expandText },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            val cleaned = CaptionCleaner.cleanVideoCaption(result.title, result.text)
+                            if (cleaned.text.isBlank()) {
+                                Toast.makeText(context, "文案里只有话题标签，没有可复制的正文", Toast.LENGTH_SHORT).show()
+                            } else {
+                                DirectLinkHelper.copyToClipboard(
+                                    context,
+                                    cleaned.text,
+                                    "已复制文案（自动忽略 ${cleaned.removedTags} 个 # 标签）",
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text("复制文案（自动去#标签）", style = MiuixTheme.textStyles.button)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(text = "复制标题", onClick = {
+                            DirectLinkHelper.copyToClipboard(context, result.title.trim(), "已复制标题")
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "分享文案", onClick = {
+                            val c = CaptionCleaner.cleanVideoCaption(result.title, result.text).text
+                            if (c.isBlank()) Toast.makeText(context, "没有正文可分享", Toast.LENGTH_SHORT).show()
+                            else runCatching { DirectLinkHelper.shareText(context, c, "分享视频文案") }
+                                .onFailure { Toast.makeText(context, "没有可分享的应用", Toast.LENGTH_SHORT).show() }
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        if (result.medias.isNotEmpty()) {
+                            TextButton(text = "分享直链", onClick = { showLinksShare = true },
+                                colors = ButtonDefaults.textButtonColorsPrimary())
+                        }
+                    }
+                    Text(
+                        text = "复制文案会自动剔除 #视频标签 等话题标签并保留正文换行",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                     if (result.notice.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -1293,6 +1320,14 @@ private fun VideoContent(
             }
         }
     }
+    if (showLinksShare) {
+        MediaLinksShareDialog(
+            medias = result.medias,
+            title = result.title,
+            onDismiss = { showLinksShare = false },
+            onDownloadMedia = { viewModel.downloadVideoMedia(it) },
+        )
+    }
 }
 
 @Composable
@@ -1324,7 +1359,7 @@ private fun MediaCard(
                     Icon(
                         imageVector = rememberSymbolIcon(
                             when (media.kind) {
-                                VideoMediaKind.VIDEO -> MiuixIcons.Symbol.Download
+                                VideoMediaKind.VIDEO -> MiuixIcons.Symbol.Play
                                 VideoMediaKind.IMAGE -> MiuixIcons.Symbol.File
                                 VideoMediaKind.AUDIO -> MiuixIcons.Symbol.File
                             },
@@ -1543,6 +1578,8 @@ private fun GenericErrorContent(
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var showKernelDialog by remember { mutableStateOf(false) }
+
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = "通用解析失败",
@@ -1570,11 +1607,13 @@ private fun GenericErrorContent(
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = message.ifBlank { "请检查链接是否完整，或者稍后再试。" },
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                )
+                SelectionContainer {
+                    Text(
+                        text = message.ifBlank { "请检查链接是否完整，或者稍后再试。" },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1594,8 +1633,31 @@ private fun GenericErrorContent(
                         Text("重试", style = MiuixTheme.textStyles.button)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    text = "更新 yt-dlp 内核后再重试（网站改版时用）",
+                    onClick = { showKernelDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                Text(
+                    text = "如果是提示需要登录 / 人机验证，可在下方输入框下方「Cookie 导入」导入 cookies.txt 后再解析。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
+    }
+
+    if (showKernelDialog) {
+        KernelUpdateDialog(
+            show = showKernelDialog,
+            onDismiss = { showKernelDialog = false },
+            onKernelChanged = {
+                showKernelDialog = false
+                onRetry()
+            },
+        )
     }
 }
 
@@ -1608,11 +1670,19 @@ private fun GenericVideoContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val appPrefs = remember { AppPrefs(context) }
     var busyUrl by remember { mutableStateOf<String?>(null) }
+    var showFormatShare by remember { mutableStateOf(false) }
+    var expandDesc by remember { mutableStateOf(false) }
+    var extraSaving by remember { mutableStateOf(false) }
+    var showKernelDialog by remember { mutableStateOf(false) }
 
-    val combined = info.formats
-        .filter { it.hasVideo && it.hasAudio }
-        .sortedWith(compareByDescending<YtDlpFormat> { it.height }.thenByDescending { it.filesize })
+    fun codecRank(fmt: YtDlpFormat): Int = if (!appPrefs.preferH264) 0 else if (fmt.vcodec.startsWith("avc1") || fmt.ext == "mp4") 1 else 0
+    val combined = DirectLinkHelper.sortFormatsByPreference(
+        info.formats.filter { it.hasVideo && it.hasAudio }
+            .sortedWith(compareByDescending<YtDlpFormat> { codecRank(it) }.thenByDescending { it.height }),
+        appPrefs.preferredMaxHeight,
+    )
     val audioOnly = info.formats
         .filter { !it.hasVideo && it.hasAudio }
         .sortedByDescending { it.filesize }
@@ -1716,6 +1786,45 @@ private fun GenericVideoContent(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
+                    if (info.description.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        SelectionContainer {
+                            Text(
+                                text = info.description,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                                maxLines = if (expandDesc) Int.MAX_VALUE else 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (info.description.length > 80) {
+                            TextButton(text = if (expandDesc) "收起简介" else "展开简介",
+                                onClick = { expandDesc = !expandDesc },
+                                colors = ButtonDefaults.textButtonColorsPrimary())
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val c = CaptionCleaner.cleanVideoCaption(info.title, info.description)
+                            if (c.text.isBlank()) Toast.makeText(context, "文案里只有话题标签，正文为空", Toast.LENGTH_SHORT).show()
+                            else DirectLinkHelper.copyToClipboard(context, c.text, "已复制文案（忽略 ${c.removedTags} 个 # 标签）")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text("复制文案（自动去#标签）", style = MiuixTheme.textStyles.button)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(text = "复制标题", onClick = {
+                            DirectLinkHelper.copyToClipboard(context, info.title.trim(), "已复制标题")
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "分享直链", onClick = { showFormatShare = true },
+                            colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "分享链接", onClick = {
+                            runCatching { DirectLinkHelper.shareText(context, info.webpageUrl, "分享视频网页链接") }
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                    }
                 }
             }
 
@@ -1789,6 +1898,74 @@ private fun GenericVideoContent(
                 }
             }
 
+            if (info.subtitles.isNotEmpty() || info.thumbnail.isNotBlank()) {
+                item { SmallTitle(text = "字幕与封面（不用下视频也能拿）") }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                        insideMargin = PaddingValues(12.dp),
+                    ) {
+                        if (info.thumbnail.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("视频封面原图", modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurface)
+                                Button(
+                                    enabled = !extraSaving,
+                                    onClick = {
+                                        extraSaving = true
+                                        scope.launch {
+                                            val r = runCatching {
+                                                SubtitleCoverSaver.saveCoverImage(context, info.thumbnail, info.title)
+                                            }
+                                            extraSaving = false
+                                            Toast.makeText(context, r.getOrElse { "封面保存失败：${it.message}" }, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text("下载封面", style = MiuixTheme.textStyles.button)
+                                }
+                            }
+                        }
+                        if (info.subtitles.isNotEmpty()) {
+                            Text("检测到 ${info.subtitles.size} 种字幕语言，点「下载 SRT」会自动转成通用 srt 字幕并存到 Download/糯糯/字幕/：", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceSecondary)
+                            info.subtitles.take(10).forEach { sub ->
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(sub.label, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurface)
+                                    }
+                                    TextButton(
+                                        text = if (extraSaving) "保存中…" else "下载 SRT",
+                                        enabled = !extraSaving,
+                                        onClick = {
+                                            extraSaving = true
+                                            scope.launch {
+                                                val r = runCatching {
+                                                    SubtitleCoverSaver.saveSubtitleSrt(
+                                                        context = context,
+                                                        subtitleUrl = sub.url,
+                                                        ext = sub.ext,
+                                                        headers = mapOf("User-Agent" to "Mozilla/5.0"),
+                                                        baseName = info.title,
+                                                        lang = sub.lang,
+                                                    )
+                                                }
+                                                extraSaving = false
+                                                Toast.makeText(context, r.getOrElse { "字幕保存失败：${it.message}" }, Toast.LENGTH_LONG).show()
+                                            }
+                                        },
+                                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (info.formats.isEmpty()) {
                 item {
                     Card(
@@ -1820,6 +1997,19 @@ private fun GenericVideoContent(
                 )
             }
         }
+    }
+    if (showFormatShare) {
+        YtDlpFormatShareDialog(info = info, onDismiss = { showFormatShare = false })
+    }
+    if (showKernelDialog) {
+        KernelUpdateDialog(
+            show = showKernelDialog,
+            onDismiss = { showKernelDialog = false },
+            onKernelChanged = {
+                showKernelDialog = false
+                Toast.makeText(context, "内核已更新，正在重新解析…", Toast.LENGTH_SHORT).show()
+            },
+        )
     }
 }
 
@@ -1853,7 +2043,7 @@ private fun FormatRow(
         startAction = {
             Icon(
                 imageVector = rememberSymbolIcon(
-                    if (fmt.hasVideo) MiuixIcons.Symbol.Download else MiuixIcons.Symbol.File,
+                    if (fmt.hasVideo) MiuixIcons.Symbol.Play else MiuixIcons.Symbol.Music1,
                 ),
                 contentDescription = null,
                 tint = if (enabled) MiuixTheme.colorScheme.primary
@@ -1886,7 +2076,19 @@ private fun GenericPlaylistContent(
     onOpenEntry: (String) -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatch by remember { mutableStateOf(false) }
+    var batchInput by remember { mutableStateOf("") }
+
+    val filtered = remember(info.entries, query) {
+        if (query.isBlank()) info.entries else info.entries.filter {
+            it.title.contains(query, ignoreCase = true) || it.uploader.contains(query, ignoreCase = true)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = info.title.ifBlank { "列表" },
@@ -1905,7 +2107,7 @@ private fun GenericPlaylistContent(
                 .fillMaxWidth()
                 .weight(1f)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(bottom = 20.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             item {
                 Card(
@@ -1928,20 +2130,55 @@ private fun GenericPlaylistContent(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "共 ${info.entries.size} 个条目，点一个继续解析。",
+                        text = "共 ${info.entries.size} 个条目。点单条可继续解析；也可以勾选多条一起批量解析直链。",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                    if (info.entries.size > 3) {
+                        Spacer(Modifier.height(8.dp))
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = "搜索合集标题或作者",
+                            useLabelAsPlaceholder = true,
+                            singleLine = true,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+                        TextButton(text = "全选当前", onClick = {
+                            selected = selected + filtered.map { it.url }
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "反选", onClick = {
+                            val all = filtered.map { it.url }.toSet()
+                            selected = (selected + all) - (selected intersect all)
+                        }, colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(text = "清空", onClick = { selected = emptySet() },
+                            colors = ButtonDefaults.textButtonColorsPrimary())
+                    }
+                    if (selected.isNotEmpty()) {
+                        Button(
+                            onClick = {
+                                batchInput = selected.joinToString("\n")
+                                showBatch = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text("批量解析所选（${selected.size}）", style = MiuixTheme.textStyles.button)
+                        }
+                    }
                 }
             }
-            item { SmallTitle(text = "列表内容") }
+            item { SmallTitle(text = "列表内容（显示 ${filtered.size} / ${info.entries.size}）") }
             item {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
                 ) {
-                    info.entries.forEach { entry ->
+                    filtered.forEach { entry ->
                         ArrowPreference(
                             title = entry.title.ifBlank { "未命名条目" },
                             summary = buildString {
@@ -1950,10 +2187,11 @@ private fun GenericPlaylistContent(
                                 append(entry.url)
                             },
                             startAction = {
-                                Icon(
-                                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Link),
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.primary,
+                                Checkbox(
+                                    state = ToggleableState(entry.url in selected),
+                                    onClick = {
+                                        selected = if (entry.url in selected) selected - entry.url else selected + entry.url
+                                    },
                                 )
                             },
                             onClick = { onOpenEntry(entry.url) },
@@ -1962,6 +2200,14 @@ private fun GenericPlaylistContent(
                 }
             }
         }
+    }
+
+    if (showBatch) {
+        BatchResolveDialog(
+            show = showBatch,
+            initialText = batchInput,
+            onDismiss = { showBatch = false },
+        )
     }
 }
 

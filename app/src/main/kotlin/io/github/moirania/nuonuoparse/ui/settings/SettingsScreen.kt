@@ -60,6 +60,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yunx.app.data.prefs.SettingsRepository
 import io.github.moirania.nuonuoparse.BuildConfig
+import io.github.moirania.nuonuoparse.AppPrefs
+import io.github.moirania.nuonuoparse.ui.dialogs.AppUpdateDialog
+import io.github.moirania.nuonuoparse.ui.theme.DEFAULT_FONT_LABEL
+import io.github.moirania.nuonuoparse.ui.tools.CookieManageDialog
+import io.github.moirania.nuonuoparse.ui.tools.KernelUpdateDialog
+import io.github.moirania.nuonuoparse.util.AppUpdateController
 import io.github.moirania.nuonuoparse.ui.components.formatSpeed
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
 import io.github.moirania.nuonuoparse.ui.dialogs.AboutDialog
@@ -103,6 +109,12 @@ import top.yukonga.miuix.kmp.icon.symbol.Feedback1
 import top.yukonga.miuix.kmp.icon.symbol.Gift
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Update
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Video
+import top.yukonga.miuix.kmp.icon.symbol.Hd
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Key
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
@@ -125,10 +137,12 @@ fun SettingsScreen(
     onShowAntiResale: () -> Unit,
     onOpenLogin: (LoginTarget) -> Unit,
     loginRevision: Int,
+    updateController: AppUpdateController? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { SettingsRepository(context) }
+    val appPrefs = remember { AppPrefs(context) }
     val scrollBehavior = MiuixScrollBehavior()
 
     // SharedPreferences 不是可观察状态：每次写入后递增 revision，触发相关行重新读取。
@@ -165,6 +179,10 @@ fun SettingsScreen(
     var showDonation by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showCookieDialog by remember { mutableStateOf(false) }
+    var showKernelDialog by remember { mutableStateOf(false) }
+    var showQualityDialog by remember { mutableStateOf(false) }
+    var autoCheckUpdate by remember { mutableStateOf(updateController?.autoCheckEnabled ?: true) }
 
     val themeLabel = when (darkMode) {
         1 -> "浅色"
@@ -172,7 +190,7 @@ fun SettingsScreen(
         else -> "跟随系统"
     }
     val presetLabel = if (themePreset == PRESET_CUSTOM) "自定义主题" else themePresetById(themePreset).name
-    val fontLabel = customFontName?.takeIf { it.isNotBlank() } ?: "Sarasa Mono SC（默认）"
+    val fontLabel = customFontName?.takeIf { it.isNotBlank() } ?: DEFAULT_FONT_LABEL
     val speedLimitLabel = if (speedLimit <= 0L) "不限速" else formatSpeed(speedLimit)
 
     Column(
@@ -220,6 +238,82 @@ fun SettingsScreen(
                         summary = fontLabel,
                         startAction = { SettingIcon(MiuixIcons.Symbol.Notes) },
                         onClick = { showFontDialog = true },
+                    )
+                }
+            }
+
+            // ---------- 通用解析（yt-dlp）与更新 ----------
+            item { SmallTitle(text = "通用解析（yt-dlp）与特色工具") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "网站 Cookie（cookies.txt / 粘贴 Cookie）",
+                        summary = "YouTube、X 等提示需要登录或人机验证时导入，Cookie 只保存在本机私有目录",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Key) },
+                        onClick = { showCookieDialog = true },
+                    )
+                    ArrowPreference(
+                        title = "解析内核（yt-dlp）在线更新",
+                        summary = "网站改版不用等软件发新版 · PyPI 官方源下载 · SHA-256 校验 · 失败自动回退",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Refresh) },
+                        onClick = { showKernelDialog = true },
+                    )
+                    val prefH = remember(revision) { appPrefs.preferredMaxHeight }
+                    ArrowPreference(
+                        title = "通用引擎清晰度偏好",
+                        summary = when (prefH) {
+                            1080 -> "优先 1080P（找不到时再选其它相近清晰度）"
+                            720 -> "优先 720P（省流量，兼顾画质）"
+                            480 -> "优先 480P"
+                            360 -> "优先 360P（最省流量）"
+                            else -> "自动最高画质"
+                        },
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Hd) },
+                        onClick = { showQualityDialog = true },
+                    )
+                    val preferH264 = remember(revision) { appPrefs.preferH264 }
+                    SwitchPreference(
+                        checked = preferH264,
+                        onCheckedChange = {
+                            appPrefs.preferH264 = it
+                            revision++
+                        },
+                        title = "优先 H.264（MP4）视频编码",
+                        summary = "开启后排序优先选 H.264，合并音轨与系统播放器兼容性更好",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Video) },
+                    )
+                }
+            }
+
+            item { SmallTitle(text = "软件更新") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    val pendingTag = updateController?.availableUpdate?.release?.tagName
+                    ArrowPreference(
+                        title = "检查更新",
+                        summary = if (pendingTag != null) "发现新版本 $pendingTag · 点这里下载更新" else "当前版本 v${BuildConfig.VERSION_NAME} · 点一下检查最新版本",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.SystemUpdate) },
+                        onClick = { updateController?.openDialogForAvailable() },
+                    )
+                    SwitchPreference(
+                        checked = autoCheckUpdate,
+                        onCheckedChange = {
+                            autoCheckUpdate = it
+                            updateController?.setAutoCheckEnabled(it)
+                        },
+                        title = "启动时自动检查新版本",
+                        summary = "有新版本时在解析首页顶部显示提醒横幅，不强制下载，可跳过某个版本",
+                        startAction = { SettingIcon(MiuixIcons.Symbol.Update) },
                     )
                 }
             }
@@ -432,7 +526,7 @@ fun SettingsScreen(
                     )
                     ArrowPreference(
                         title = "想对用户说的话",
-                        summary = "刘雨欣：我的故事、病是什么、还有想对你说的真心话",
+                        summary = "刘雨欣：我的故事、心里的话，还有想对你说的真心话",
                         startAction = { SettingIcon(MiuixIcons.Symbol.ContactsBook) },
                         onClick = { showAuthorWords = true },
                     )
@@ -450,7 +544,7 @@ fun SettingsScreen(
                     )
                     ArrowPreference(
                         title = "开源许可",
-                        summary = "YunX · link-downloader · yt-dlp · Miuix · Sarasa",
+                        summary = "YunX · link-downloader · yt-dlp · Miuix · Maple Mono · Media3",
                         startAction = { SettingIcon(MiuixIcons.Symbol.Book) },
                         onClick = { showLicenses = true },
                     )
@@ -558,6 +652,32 @@ fun SettingsScreen(
     )
 
     HelpDialog(show = showHelp, onDismiss = { showHelp = false })
+    CookieManageDialog(show = showCookieDialog, onDismiss = { showCookieDialog = false })
+    KernelUpdateDialog(show = showKernelDialog, onDismiss = { showKernelDialog = false })
+    ChoiceDialog(
+        show = showQualityDialog,
+        title = "通用引擎清晰度偏好",
+        summary = "解析出多个清晰度时优先排哪个；App 端流式格式仍按完整列表展示",
+        options = listOf("自动最高画质" to "默认", "1080P" to "", "720P" to "", "480P" to "", "360P" to ""),
+        selectedIndex = when (appPrefs.preferredMaxHeight) {
+            1080 -> 1
+            720 -> 2
+            480 -> 3
+            360 -> 4
+            else -> 0
+        },
+        onSelect = { idx ->
+            appPrefs.preferredMaxHeight = when (idx) {
+                1 -> 1080
+                2 -> 720
+                3 -> 480
+                4 -> 360
+                else -> 0
+            }
+            revision++
+        },
+        onDismiss = { showQualityDialog = false },
+    )
     AuthorWordsDialog(show = showAuthorWords, onDismiss = { showAuthorWords = false })
     QqGroupDialog(show = showQq, onDismiss = { showQq = false })
     DonationDialog(show = showDonation, onDismiss = { showDonation = false })
@@ -672,44 +792,51 @@ private fun ThemeDialog(
                 }
             }
 
-            Text("主题预设", style = MiuixTheme.textStyles.subtitle)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ThemePresets.forEach { preset ->
-                    val selected = themePreset == preset.id
-                    Column(
-                        modifier = Modifier
-                            .width(72.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.dividerLine,
-                                shape = RoundedCornerShape(14.dp),
-                            )
-                            .clickable {
-                                onAppearanceChange(preset.id, customThemeColor, customThemeStyle, null)
+            Text("主题预设（共 ${ThemePresets.size} 套）", style = MiuixTheme.textStyles.subtitle)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                for (rowIdx in 0 until (ThemePresets.size + 4) / 5) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (colIdx in 0 until 5) {
+                            val presetIndex = rowIdx * 5 + colIdx
+                            val preset = ThemePresets.getOrNull(presetIndex)
+                            if (preset == null) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                val selected = themePreset == preset.id
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.dividerLine,
+                                            shape = RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable {
+                                            onAppearanceChange(preset.id, customThemeColor, customThemeStyle, null)
+                                        }
+                                        .padding(vertical = 7.dp, horizontal = 1.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(preset.seedColor),
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = preset.name,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = if (selected) MiuixTheme.colorScheme.primary
+                                        else MiuixTheme.colorScheme.onSurfaceSecondary,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(preset.seedColor),
-                        )
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = preset.name,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = if (selected) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onSurfaceSecondary,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center,
-                        )
+                        }
                     }
                 }
             }
@@ -963,12 +1090,12 @@ private fun FontDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "当前字体：${customFontName?.takeIf { it.isNotBlank() } ?: "Sarasa Mono SC（默认）"}",
+                text = "当前字体：${customFontName?.takeIf { it.isNotBlank() } ?: DEFAULT_FONT_LABEL}",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Text(
-                text = "糯糯默认使用更纱黑体 Sarasa Mono SC。你可以从手机里选一个 .ttf 或 .otf 字体文件，应用会把它复制到私有目录并立即全局生效。字体只在本机使用，不会上传。",
+                text = "糯糯默认使用 Maple Mono CN 等宽字体（内置常用汉字与符号子集，体积更小巧）。你也可以从手机里选一个 .ttf 或 .otf 字体文件，应用会把它复制到私有目录并立即全局生效。字体只在本机使用，不会上传。",
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceSecondary,
             )
