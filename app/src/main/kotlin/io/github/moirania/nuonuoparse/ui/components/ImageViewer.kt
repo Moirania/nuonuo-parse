@@ -158,7 +158,6 @@ fun ZoomableImageDialog(
                     text = "关闭",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 Button(
                     onClick = {

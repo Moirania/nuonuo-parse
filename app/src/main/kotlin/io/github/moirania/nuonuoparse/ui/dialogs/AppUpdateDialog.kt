@@ -117,7 +117,6 @@ fun AppUpdateDialog(controller: AppUpdateController) {
                                 text = "重新下载安装包",
                                 onClick = { controller.downloadAndInstall(useMirror = false) },
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
                         else -> {
@@ -133,13 +132,11 @@ fun AppUpdateDialog(controller: AppUpdateController) {
                                     text = "镜像加速下载",
                                     onClick = { controller.downloadAndInstall(useMirror = true) },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.textButtonColorsPrimary(),
                                 )
                                 TextButton(
                                     text = "跳过此版本",
                                     onClick = { controller.skipCurrentVersion() },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.textButtonColorsPrimary(),
                                 )
                             }
                         }
@@ -150,7 +147,6 @@ fun AppUpdateDialog(controller: AppUpdateController) {
                     text = "打开 GitHub 发布页面",
                     onClick = { controller.openReleasePage() },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             } else {
                 HighlightedText(
@@ -176,7 +172,6 @@ fun AppUpdateDialog(controller: AppUpdateController) {
                     text = "关闭",
                     onClick = { controller.closeDialog() },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }

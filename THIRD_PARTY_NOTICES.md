@@ -83,4 +83,6 @@
 
 - 各平台图标位于 `engine/src/main/res/drawable/` 与 `drawable-nodpi/`，其中平台图标主要来自 YunX 项目（AGPL-3.0），仅用于标识对应平台。
 - 微信图标 `logo_wechat_mp.png` 由项目作者提供，用于标识微信/公众号平台。
+- CNB 图标 `logo_cnb.xml` 依据 CNB 官方站点 `https://cnb.cool/images/favicon.svg` 转为 Android VectorDrawable，仅用于标识 CNB 平台。
+- YouTube、X、TikTok、Instagram 品牌图标（`logo_youtube.xml`、`logo_x.xml`、`logo_tiktok.xml`、`logo_instagram.xml`）依据各平台公开官方品牌造型绘制（参考 Simple Icons 图形路径，https://simpleicons.org/ ，CC0 1.0；配色采用各品牌官方配色），仅用于标识对应解析来源平台。YouTube、X、TikTok、Instagram 名称与商标归其各自权利人所有，本项目与上述公司无隶属或背书关系。
 - 应用图标与 QQ 群二维码、赞赏码由项目作者提供。

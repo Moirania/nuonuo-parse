@@ -57,6 +57,14 @@ object DirectLinkHelper {
         }
     }
 
+    const val SHARE_EXPIRY_REMINDER = "直链有时效与防盗链限制，分享后请提醒对方尽快下载"
+
+    /** 分享解析出的直链，并在调起系统分享面板后弹提示提醒对方尽快下载。 */
+    fun shareDirectLink(context: Context, text: String, chooserTitle: String = "分享直链") {
+        shareText(context, text, chooserTitle)
+        Toast.makeText(context, SHARE_EXPIRY_REMINDER, Toast.LENGTH_LONG).show()
+    }
+
     fun shareText(context: Context, text: String, chooserTitle: String = "分享") {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

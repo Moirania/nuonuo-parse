@@ -302,6 +302,14 @@ class AppSmokeTest {
         scrollTo("链接转直链分享")
         assertTrue(exists("批量解析链接"))
         assertTrue(exists("网页资源嗅探"))
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Cookie 导入")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("解析内核更新")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("检查应用更新")).fetchSemanticsNodes().isNotEmpty())
+        scrollTo("更多网站（yt-dlp 通用引擎）")
+        assertTrue(composeRule.onAllNodesWithText("YouTube").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Instagram").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("TikTok").fetchSemanticsNodes().isNotEmpty())
+        scrollTo("链接转直链分享")
         clickText("链接转直链分享")
         assertTrue(exists("链接解析成直链 · 分享"))
         assertTrue(exists("解析成直链"))
@@ -322,6 +330,8 @@ class AppSmokeTest {
         clickText("使用帮助")
         assertTrue(composeRule.onAllNodesWithText("视频文案", substring = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(composeRule.onAllNodesWithText("YunX", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("网页嗅探不解 DRM", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Telegram MTProto", substring = true).fetchSemanticsNodes().isNotEmpty())
         clickText("关闭")
         assertFalse(exists("视频文案一键复制：自动忽略"))
 
@@ -333,7 +343,7 @@ class AppSmokeTest {
     }
 
     @Test
-    fun downloadsScreenShowsTextButtonsInsteadOfAmbiguousIcons() {
+    fun downloadsScreenShowsAlignedIconButtons() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = com.yunx.app.data.db.AppDatabase.get(ctx)
         var insertedId = -1L
@@ -361,11 +371,13 @@ class AppSmokeTest {
                 }
             }
             composeRule.waitUntil(8000) {
-                composeRule.onAllNodesWithText("全部暂停").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("全部暂停")).fetchSemanticsNodes().isNotEmpty()
             }
-            assertTrue(exists("全部暂停"))
-            assertTrue(exists("全部继续"))
-            assertTrue(exists("清空"))
+            assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("全部暂停")).fetchSemanticsNodes().isNotEmpty())
+            assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("全部继续")).fetchSemanticsNodes().isNotEmpty())
+            assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("清空下载列表")).fetchSemanticsNodes().isNotEmpty())
+            // 任务行尾的暂停/继续与删除图标也存在，不再挤文字按钮
+            assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("删除任务")).fetchSemanticsNodes().isNotEmpty())
         } finally {
             if (insertedId > 0) {
                 kotlinx.coroutines.runBlocking { db.downloadTaskDao().delete(insertedId) }
@@ -377,7 +389,9 @@ class AppSmokeTest {
     fun platformOrderPutsGithubFirstAndQuarkLast() {
         val entries = com.yunx.app.data.network.SharePlatform.entries
         assertEquals(com.yunx.app.data.network.SharePlatform.GITHUB, entries.first())
+        assertEquals(com.yunx.app.data.network.SharePlatform.CNB, entries[1])
         assertEquals(com.yunx.app.data.network.SharePlatform.QUARK, entries.last())
+        assertEquals(entries.size, entries.toSet().size)
         assertEquals(10, io.github.moirania.nuonuoparse.ui.theme.ThemePresets.size)
     }
 }

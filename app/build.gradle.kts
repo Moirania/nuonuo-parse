@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.moirania.nuonuoparse"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
         ndk {
             // yt-dlp 引擎（Chaquopy）只打包 arm64-v8a，绝大多数 Android 手机都是这个架构
             abiFilters += listOf("arm64-v8a")

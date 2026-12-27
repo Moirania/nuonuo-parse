@@ -178,7 +178,6 @@ private fun DialogButtons(
             text = if (confirmText == null) "关闭" else "取消",
             onClick = onDismiss,
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.textButtonColorsPrimary(),
         )
         if (confirmText != null && onConfirm != null) {
             Button(
@@ -233,7 +232,6 @@ private fun ClickableQrImage(
         TextButton(
             text = "放大查看图片（可缩放、保存到相册）",
             onClick = { showViewer = true },
-            colors = ButtonDefaults.textButtonColorsPrimary(),
         )
     }
     ZoomableImageDialog(
@@ -306,7 +304,6 @@ fun AntiResaleDialog(
                 text = "打开官方 GitHub Releases（唯一官方下载渠道）",
                 onClick = { runCatching { uriHandler.openUri(AuthorContacts.GITHUB_RELEASE) } },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
             SectionTitle("作者自愿打赏声明")
             HighlightedText(
@@ -404,18 +401,19 @@ fun HelpDialog(
             )
             SectionTitle("2. 支持哪些链接？不同链接走哪个引擎？")
             HighlightedText(
-                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub 仓库 / Release / 文件。这些优先走 YunX 解析引擎。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些也走 YunX 引擎。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram 以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp；如果 YunX 解析失败，报错页也有「用通用引擎再试一次」按钮。\n\n目前不支持：Telegram 私密文件、磁力链接与 BT 种子，看到这类链接请换别的工具。",
+                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub、CNB（cnb.cool）公开仓库的目录 / Release / 文件与 README（CNB 仅支持免登录公开仓库，不套 GitHub 镜像）。这些优先走 YunX 解析引擎。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些也走 YunX 引擎。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram（首页支持平台区展示对应官方品牌图标）以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp。\n\n明确不支持：Telegram、磁力链接与 BT 种子下载仍不支持。粘贴 magnet: 种子链接或 t.me 链接时，软件会直接给出「暂不支持」的中文提示，不会硬塞进 yt-dlp 报一堆看不懂的错误。",
                 rules = listOf(
                     H("YunX 解析引擎", HighlightTone.PRIMARY),
                     H("yt-dlp", HighlightTone.BLUE),
                     H("上千个网站", HighlightTone.BLUE),
                     H("用通用引擎再试一次", HighlightTone.TEAL),
-                    H("目前不支持", HighlightTone.CORAL),
-                    H("Telegram 私密文件、磁力链接与 BT 种子", HighlightTone.CORAL),
-                    H("YunX", HighlightTone.TEAL),
-                    H("GitHub", HighlightTone.CORAL),
-                    H("磁力链接与 BT 种子", HighlightTone.PRIMARY),
-                    H("Telegram 私密文件", HighlightTone.CORAL),
+                    H("明确不支持", HighlightTone.CORAL),
+                    H("Telegram、磁力链接与 BT 种子下载仍不支持", HighlightTone.CORAL),
+                    H("暂不支持", HighlightTone.CORAL),
+                    H("CNB（cnb.cool）公开仓库", HighlightTone.TEAL),
+                    H("官方品牌图标", HighlightTone.BLUE),
+                    H("仅支持免登录公开仓库", HighlightTone.AMBER),
+                    H("不套 GitHub 镜像", HighlightTone.TEAL),
                 ),
             )
             SectionTitle("3. 为什么要登录账号？怎么登录？")
@@ -478,7 +476,7 @@ fun HelpDialog(
             Spacer(Modifier.height(4.dp))
                         SectionTitle("7. 网盘文件夹预览和下载（和 YunX 一模一样）")
             HighlightedText(
-                text = "网盘分享链接解析出来后，现在直接用 YunX 原版的文件夹详情页：\n· 像逛自己网盘一样一层层点进子文件夹，顶部有面包屑路径，返回上一级、记住每个文件夹滑到的位置；\n· 文件多时点顶部搜索框，只搜当前这个目录里的文件名；\n· 点「多选」勾选多个文件，底部一次批量下载；文件夹菜单可以下载整个文件夹、把文件夹转存到自己网盘；\n· 点单个文件会弹出 YunX 原版操作面板：「下载」会拉出原版下载直链弹窗（里面有复制链接、分享直链和开始下载），「在线预览」直接在线看内容，「转存到网盘」让你挑选自己网盘里的目标文件夹（转存需要先登录对应网盘账号），还能「添加至收藏」。\n· 在线预览支持：图片（左右滑动翻页、双指缩放）、视频和音频（流式播放，音视频分离格式也会合并声音播放，不用先下载完）、TXT 与代码文本、Markdown 渲染。\n· GitHub 仓库页支持 forked from 跳转、Releases 徽章、README 原文渲染和「下拉刷新」当前目录。",
+                text = "网盘分享链接解析出来后，现在直接用 YunX 原版的文件夹详情页：\n· 像逛自己网盘一样一层层点进子文件夹，顶部有面包屑路径，返回上一级、记住每个文件夹滑到的位置；\n· 文件多时点顶部搜索框，只搜当前这个目录里的文件名；\n· 点「多选」勾选多个文件，底部一次批量下载；文件夹菜单可以下载整个文件夹、把文件夹转存到自己网盘；\n· 点单个文件会弹出 YunX 原版操作面板：「下载」会拉出原版下载直链弹窗（里面有复制链接、分享直链和开始下载），「在线预览」直接在线看内容，「转存到网盘」让你挑选自己网盘里的目标文件夹（转存需要先登录对应网盘账号），还能「添加至收藏」。\n· 在线预览支持：图片（左右滑动翻页、双指缩放）、视频和音频（流式播放，音视频分离格式也会合并声音播放，不用先下载完）、TXT 与代码文本、Markdown 渲染。\n· GitHub 与 CNB（cnb.cool）公开仓库页支持目录浏览、Releases 徽章与附件下载、README 原文渲染和「下拉刷新」当前目录（CNB 根目录含「代码」与「Releases」两个文件夹，下载走 cnb.cool 官方直链）。",
                 rules = listOf(
                     H("和 YunX 一模一样", HighlightTone.PRIMARY),
                     H("YunX 原版的文件夹详情页", HighlightTone.TEAL),
@@ -498,7 +496,7 @@ fun HelpDialog(
             )
             SectionTitle("8. 视频文案一键复制：自动忽略 #视频标签")
             HighlightedText(
-                text = "解析出视频或图文后（无论是抖音、快手、小红书还是 yt-dlp 支持的网站），结果卡片上都有一个醒目的「复制文案（自动去#标签）」按钮。\n点一下会发生什么：\n1. 自动把简介末尾或者混在正文里的 #视频标签、#搞笑、#日常分享 这类 # 话题词全部剔除，也能认全角 ＃ 和小红书常见的 #话题[话题]# 格式；\n2. 把删完标签后留下的多余空格和空行收拾干净，但正文原本的换行原样保留；\n3. 如果文案是 C# 代码这类英文字母紧挨着 # 的写法，不会误删；\n4. 复制完成底部会弹提示，告诉你这次帮你去掉了几个标签。\n旁边还有「复制标题」「分享文案」按钮，想直接把正文发给朋友也行。",
+                text = "解析出视频或图文后（无论是抖音、快手、小红书还是 yt-dlp 支持的网站），结果卡片上都有一个醒目的「复制文案（自动去#标签）」按钮。\n点一下会发生什么：\n1. 自动把简介末尾或者混在正文里的 #视频标签、#搞笑、#日常分享 这类 # 话题词全部剔除，也能认全角 ＃ 和小红书常见的 #话题[话题]# 格式；\n2. 把删完标签后留下的多余空格和空行收拾干净，但正文原本的换行原样保留；\n3. 如果文案是 C# 代码这类英文字母紧挨着 # 的写法，不会误删；\n4. 复制完成底部会弹提示，告诉你这次帮你去掉了几个标签。\n主按钮下方是一排统一尺寸、严格居中的矢量图标按钮（不再是挤在一起的黄色文字胶囊）：依次是「复制标题」「分享文案」「分享直链」，下方附有一行小字标明顺序，点图标就能直接用。若标题和正文完全相同，正文不会重复显示第二遍；下载文件名也会自动去掉 #话题标签。",
                 rules = listOf(
                     H("复制文案（自动去#标签）", HighlightTone.PRIMARY),
                     H("#视频标签", HighlightTone.CORAL),
@@ -507,11 +505,14 @@ fun HelpDialog(
                     H("C#", HighlightTone.BLUE),
                     H("不会误删", HighlightTone.TEAL),
                     H("去掉几个标签", HighlightTone.AMBER),
+                    H("矢量图标按钮", HighlightTone.BLUE),
+                    H("不会重复显示第二遍", HighlightTone.TEAL),
+                    H("自动去掉 #话题标签", HighlightTone.PRIMARY),
                 ),
             )
             SectionTitle("9. 特色工具箱（在首页输入框下方）")
             HighlightedText(
-                text = "· 链接转直链分享：把一个视频网页链接粘贴进去，糯糯用 yt-dlp 解析出真实的 mp4、m3u8 或音频直链。每条直链都有「复制」「分享」「二维码」「下载」四个操作。二维码可以点开放大、直接保存到相册，朋友拿手机扫一下就拿到链接。\n  注意：直链一般带临时签名参数，几小时甚至几分钟后就会过期；还有的网站校验 Referer 防盗链，直接甩链接给别的播放器可能提示 403。分享前建议优先选带「含声音」的 MP4 格式，并提醒对方尽快打开下载；只标「仅视频轨(无声)」的是纯画面轨，不含声音。\n· 批量解析链接：一次粘贴多条视频链接（一次最多 30 条），自动排队逐个解析，最后能一键「复制全部直链」或「分享全部」。\n· 识别二维码：点一下从相册挑一张二维码图片，自动读出里面的网址填到输入框。支持普通方形二维码和深色反色码；微信圆形小程序码识别不了。\n· 网页资源嗅探：遇到糯糯没有专门适配的网站，粘贴网页地址，软件先读网页源码里的视频配置，再在后台开一个隐形浏览器拦截播放器发出的网络请求（约 18 秒），把找到的 mp4 / m3u8 列出来供你复制或下载。受 DRM 版权加密、滑块验证码拦住的网站无法破解。",
+                text = "· 链接转直链分享：把一个视频网页链接粘贴进去，糯糯用 yt-dlp 解析出真实的 mp4、m3u8 或音频直链。每条直链右侧是四个统一居中的矢量图标按钮，从左到右依次是：复制、分享、二维码、下载（浅灰圆角底，不再是一排黄色文字按钮）。二维码可以点开放大、直接保存到相册，朋友拿手机扫一下就拿到链接。\n  注意：直链一般带临时签名参数，几小时甚至几分钟后就会过期；还有的网站校验 Referer 防盗链，直接甩链接给别的播放器可能提示 403。分享前建议优先选带「含声音」的 MP4 格式；点「分享」图标后软件还会弹出提醒，请务必转告对方尽快下载；只标「仅视频轨(无声)」的是纯画面轨，不含声音。\n· 批量解析链接：一次粘贴多条视频链接（一次最多 30 条），自动排队逐个解析，最后能一键「复制全部直链」或「分享全部」。\n· 识别二维码：点一下从相册挑一张二维码图片，自动读出里面的网址填到输入框。支持普通方形二维码和深色反色码；微信圆形小程序码识别不了。\n· 网页资源嗅探：遇到糯糯没有专门适配的网站，粘贴网页地址，软件先读网页源码里的视频配置，再在后台开一个隐形浏览器拦截播放器发出的网络请求（约 18 秒），把找到的 mp4 / m3u8 列出来供你复制或下载。网页嗅探不解 DRM：受 Widevine 等 DRM 版权加密、滑块验证码拦住的网站无法破解，只能提取网页公开请求的普通媒体地址。",
                 rules = listOf(
                     H("链接转直链分享", HighlightTone.PRIMARY),
                     H("保存到相册", HighlightTone.TEAL),
@@ -528,6 +529,9 @@ fun HelpDialog(
                     H("网络请求", HighlightTone.BLUE),
                     H("DRM 版权加密", HighlightTone.CORAL),
                     H("无法破解", HighlightTone.CORAL),
+                    H("网页嗅探不解 DRM", HighlightTone.CORAL),
+                    H("四个统一居中的矢量图标按钮", HighlightTone.BLUE),
+                    H("提醒对方尽快下载", HighlightTone.AMBER),
                 ),
             )
             SectionTitle("10. 字幕、封面、清晰度与合集选集")
@@ -565,9 +569,9 @@ fun HelpDialog(
                     H("更新 yt-dlp 内核后再重试", HighlightTone.AMBER),
                 ),
             )
-            SectionTitle("12. 自动更新、下载页按钮与全面屏手势返回")
+            SectionTitle("12. 自动更新、图标按钮与全面屏手势返回")
             HighlightedText(
-                text = "· 更新检测：默认每次打开软件自动检查一次 GitHub 上 Moirania/nuonuo-parse 的最新 Release。有新版本时首页顶部会出现「发现新版本」横幅，点进去看更新内容，下载时核对 GitHub SHA-256 和签名证书一致后才调起安装。GitHub 太慢可以点「镜像加速下载」；不想升级某个版本可以点「跳过此版本」。设置里可以关掉自动检查或随时手动检查。\n· 下载页右上角：以前那两个图标分别是 ||（全部暂停）和 ▶（全部继续），看着不好猜，现在已经改成清清楚楚的文字按钮「全部暂停」「全部继续」「清空」。\n· 全面屏手势返回：从屏幕边缘往里滑返回时，软件会按轻重顺序处理——先关弹窗和全屏预览，多选时先退出多选，在网盘子文件夹里先退回上一级目录，在「下载」或「设置」标签页先切回「解析」首页；只有在解析首页空闲时继续滑返回，才会提示「再按一次退出糯糯」，2 秒内再滑一次才退出，不会再毫无提示地被直接退出。正在下载的任务在后台照常跑，不受影响。",
+                text = "· 更新检测：默认每次打开软件自动检查一次 GitHub 上 Moirania/nuonuo-parse 的最新 Release。有新版本时首页顶部会出现「发现新版本」横幅，点进去看更新内容，下载时核对 GitHub SHA-256 和签名证书一致后才调起安装。GitHub 太慢可以点「镜像加速下载」；不想升级某个版本可以点「跳过此版本」。设置里可以关掉自动检查或随时手动检查。\n· 图标按钮规范：下载页右上角是三个 40dp 统一尺寸、严格居中的矢量图标按钮——全部暂停、全部继续、清空列表（红色删除图标），点按会弹确认框或底部提示；任务卡片尾部也是暂停/继续/重新下载与删除图标。首页「特色工具」右上角的 Cookie 导入（钥匙）、解析内核更新、检查应用更新同样改成了 36dp 圆角浅底图标按钮，不再用黄色文字胶囊。深色模式下 GitHub 和 X 的黑色图标会自动反白，不会黑成一团看不清。\n· 全面屏手势返回：从屏幕边缘往里滑返回时，软件会按轻重顺序处理——先关弹窗和全屏预览，多选时先退出多选，在网盘子文件夹里先退回上一级目录，在「下载」或「设置」标签页先切回「解析」首页；只有在解析首页空闲时继续滑返回，才会提示「再按一次退出糯糯」，2 秒内再滑一次才退出，不会再毫无提示地被直接退出。正在下载的任务在后台照常跑，不受影响。",
                 rules = listOf(
                     H("Moirania/nuonuo-parse", HighlightTone.BLUE),
                     H("发现新版本", HighlightTone.TEAL),
@@ -576,13 +580,33 @@ fun HelpDialog(
                     H("跳过此版本", HighlightTone.AMBER),
                     H("全部暂停", HighlightTone.AMBER),
                     H("全部继续", HighlightTone.TEAL),
-                    H("清空", HighlightTone.CORAL),
+                    H("清空列表", HighlightTone.CORAL),
+                    H("图标按钮规范", HighlightTone.BLUE),
+                    H("自动反白", HighlightTone.TEAL),
                     H("先关弹窗和全屏预览", HighlightTone.BLUE),
                     H("先退出多选", HighlightTone.BLUE),
                     H("先退回上一级目录", HighlightTone.BLUE),
                     H("再按一次退出糯糯", HighlightTone.PRIMARY),
                     H("2 秒内再滑一次才退出", HighlightTone.CORAL),
                     H("在后台照常跑，不受影响", HighlightTone.TEAL),
+                ),
+            )
+            SectionTitle("13. 支持 / 未集成进手机包的功能边界（请知悉）")
+            HighlightedText(
+                text = "· Telegram、磁力链接与 BT 种子下载仍不支持：糯糯没有内置 BT 下载内核，也不内置 Telegram 客户端；粘贴这类链接会直接提示暂不支持，请改用专用工具。\n· link-downloader 的桌面级功能没有塞进手机包：弹幕烧录进视频、本地 BT 引擎、直播录制、Telegram MTProto 客户端、Google Drive 网盘备份、AI 助手这些偏电脑端的功能都没有移植进来。手机包集成的是直链分享、二维码生成/识别、批量解析、网页嗅探、Cookie 导入、清晰度偏好、字幕转 SRT 与封面下载、内核在线更新。\n· 网页嗅探不解 DRM：只能找出网页公开请求的普通 mp4 / m3u8 地址，无法破解 Widevine 等 DRM 加密流。\n· 直链有时效与防盗链：链接常带几分钟到数小时的临时签名，或校验 Referer、User-Agent 和 IP。分享后请提醒对方尽快下载（点分享按钮也会弹提示提醒），过期重新解析即可。",
+                rules = listOf(
+                    H("Telegram、磁力链接与 BT 种子下载仍不支持", HighlightTone.CORAL),
+                    H("弹幕烧录进视频", HighlightTone.AMBER),
+                    H("本地 BT 引擎", HighlightTone.AMBER),
+                    H("直播录制", HighlightTone.AMBER),
+                    H("Telegram MTProto", HighlightTone.CORAL),
+                    H("Google Drive 网盘备份", HighlightTone.AMBER),
+                    H("AI 助手", HighlightTone.VIOLET),
+                    H("没有塞进手机包", HighlightTone.CORAL),
+                    H("网页嗅探不解 DRM", HighlightTone.CORAL),
+                    H("Widevine", HighlightTone.CORAL),
+                    H("直链有时效与防盗链", HighlightTone.AMBER),
+                    H("分享后请提醒对方尽快下载", HighlightTone.TEAL),
                 ),
             )
 DialogButtons(onDismiss = onDismiss)
@@ -727,13 +751,11 @@ fun AuthorWordsDialog(
                     text = "复制 QQ 号",
                     onClick = { clipboard.setText(AnnotatedString(AuthorContacts.QQ)) },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "复制群号 1",
                     onClick = { clipboard.setText(AnnotatedString(AuthorContacts.GROUP1)) },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -741,13 +763,11 @@ fun AuthorWordsDialog(
                     text = "加入群聊 1",
                     onClick = { runCatching { uriHandler.openUri(AuthorContacts.GROUP1_URL) } },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "加入群聊 2",
                     onClick = { runCatching { uriHandler.openUri(AuthorContacts.GROUP2_URL) } },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -857,7 +877,7 @@ fun AboutDialog(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
                 SectionTitle("功能与引擎架构一览")
                 HighlightedText(
-                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云、GitHub 仓库，底层直接移植自 YunX（云析），文件夹浏览、多选、转存目录选择与图片/音视频/文本在线预览使用 YunX 原版界面源码。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
+                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云、GitHub 与 CNB（cnb.cool，公开仓库）仓库，底层直接移植自 YunX（云析），文件夹浏览、多选、转存目录选择与图片/音视频/文本在线预览使用 YunX 原版界面源码。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
                     rules = listOf(
                         H("YunX（云析）", HighlightTone.PRIMARY),
                         H("原版界面源码", HighlightTone.TEAL),
@@ -874,7 +894,24 @@ fun AboutDialog(
                     H("GitHub", HighlightTone.CORAL),
                 ),
                 )
-                SectionTitle("权限用在哪里")
+                                SectionTitle("未集成进手机包的功能与边界")
+                HighlightedText(
+                    text = "· Telegram、磁力链接与 BT 种子下载仍不支持。\n· link-downloader 的弹幕烧录、本地 BT 引擎、直播录制、Telegram MTProto、Google Drive 备份、AI 助手属于桌面级功能，没有塞进手机包。\n· 网页嗅探不解 DRM（无法破解 Widevine 等加密流）。\n· 直链有时效与防盗链，分享后请提醒对方尽快下载。",
+                    rules = listOf(
+                        H("Telegram、磁力链接与 BT 种子下载仍不支持", HighlightTone.CORAL),
+                        H("弹幕烧录", HighlightTone.AMBER),
+                        H("本地 BT 引擎", HighlightTone.AMBER),
+                        H("直播录制", HighlightTone.AMBER),
+                        H("Telegram MTProto", HighlightTone.CORAL),
+                        H("Google Drive 备份", HighlightTone.AMBER),
+                        H("AI 助手", HighlightTone.VIOLET),
+                        H("桌面级功能", HighlightTone.CORAL),
+                        H("网页嗅探不解 DRM", HighlightTone.CORAL),
+                        H("直链有时效与防盗链", HighlightTone.AMBER),
+                        H("提醒对方尽快下载", HighlightTone.TEAL),
+                    ),
+                )
+SectionTitle("权限用在哪里")
                 HighlightedText(
                     text = "· 网络与网络状态：访问各平台接口解析链接、下载文件。\n· 前台服务与通知：让你锁屏切后台时下载任务不中断，并在通知栏显示实时进度和速度。\n· 文件写入：把下载的文件保存到公共 Download/糯糯/ 目录（Android 10 及以上通过系统媒体库接口写入，无需存储权限）。\n· 安装应用（REQUEST_INSTALL_PACKAGES）：仅当你主动点击「检查更新 → 下载并安装」且安装包通过 SHA-256 与签名一致性校验后，调起系统安装器升级糯糯自己，不会静默安装任何东西。\n· 系统相册选图：只在点「识别二维码」「导入主题图片」时读取你主动选中的那一张图片，不会读取整个相册。",
                     rules = listOf(
@@ -960,13 +997,11 @@ fun QqGroupDialog(
                     text = "复制群 1 号",
                     onClick = { clipboard.setText(AnnotatedString(AuthorContacts.GROUP1)) },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "复制群 2 号",
                     onClick = { clipboard.setText(AnnotatedString(AuthorContacts.GROUP2)) },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -974,13 +1009,11 @@ fun QqGroupDialog(
                     text = "加入群聊 1",
                     onClick = { runCatching { uriHandler.openUri(AuthorContacts.GROUP1_URL) } },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "加入群聊 2",
                     onClick = { runCatching { uriHandler.openUri(AuthorContacts.GROUP2_URL) } },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
                         SectionTitle("群里聊什么、怎么反馈最有效？")

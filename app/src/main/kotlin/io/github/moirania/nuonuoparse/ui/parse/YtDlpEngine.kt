@@ -249,6 +249,10 @@ class YtDlpController(context: Context) {
     fun resolve(url: String) {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) return
+        io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage(trimmed)?.let { msg ->
+            state = GenericState.Error(trimmed, msg)
+            return
+        }
         lastUrl = trimmed
         state = GenericState.Loading(trimmed)
         val cookie = CookieStore.header(appContext)

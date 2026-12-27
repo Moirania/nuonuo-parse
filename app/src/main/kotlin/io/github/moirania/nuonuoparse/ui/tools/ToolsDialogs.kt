@@ -59,6 +59,14 @@ import com.yunx.app.data.network.video.VideoMedia
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpEngine
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpFormat
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpInfo
+import io.github.moirania.nuonuoparse.R
+import io.github.moirania.nuonuoparse.ui.components.ActionIconButton
+import io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage
+import io.github.moirania.nuonuoparse.util.CaptionCleaner
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Download
 import io.github.moirania.nuonuoparse.util.CookieStore
 import io.github.moirania.nuonuoparse.util.DirectLinkHelper
 import io.github.moirania.nuonuoparse.util.KernelUpdater
@@ -179,9 +187,8 @@ fun QrShareDialog(
             }
             TextButton(text = "复制链接", onClick = {
                 DirectLinkHelper.copyToClipboard(context, content)
-            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            }, modifier = Modifier.fillMaxWidth(),)
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
 }
@@ -201,24 +208,61 @@ private fun ShareActionsRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(text = label, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium)
+                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(text = summary, style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(text = "复制", onClick = { DirectLinkHelper.copyToClipboard(context, url, "已复制直链") },
-                colors = ButtonDefaults.textButtonColorsPrimary())
-            TextButton(text = "分享", onClick = {
-                runCatching { DirectLinkHelper.shareText(context, url, "分享视频直链给别人") }
-                    .onFailure { toast(context, "没有可分享的应用") }
-            }, colors = ButtonDefaults.textButtonColorsPrimary())
-            TextButton(text = "二维码", onClick = { onShowQr(url) },
-                colors = ButtonDefaults.textButtonColorsPrimary())
-            TextButton(text = "下载", onClick = onDownload, colors = ButtonDefaults.textButtonColorsPrimary())
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ActionIconButton(
+                    symbol = MiuixIcons.Symbol.Copy,
+                    contentDescription = "复制直链",
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    onClick = { DirectLinkHelper.copyToClipboard(context, url, "已复制直链（有时效，请尽快下载）") },
+                )
+                ActionIconButton(
+                    symbol = MiuixIcons.Symbol.Share,
+                    contentDescription = "分享直链",
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    onClick = {
+                        runCatching { DirectLinkHelper.shareDirectLink(context, url, "分享视频直链给别人") }
+                            .onFailure { toast(context, "没有可分享的应用") }
+                    },
+                )
+                ActionIconButton(
+                    iconRes = R.drawable.ic_qr_code,
+                    contentDescription = "二维码分享",
+                    size = 36.dp,
+                    iconSize = 19.dp,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    onClick = { onShowQr(url) },
+                )
+                ActionIconButton(
+                    symbol = MiuixIcons.Symbol.Download,
+                    contentDescription = "下载该直链",
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    tint = MiuixTheme.colorScheme.primary,
+                    background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                    onClick = onDownload,
+                )
+            }
         }
         HorizontalDivider()
     }
@@ -248,6 +292,10 @@ fun DirectLinkDialog(
 
     fun runResolve(raw: String) {
         val u = DirectLinkHelper.extractUrls(raw).firstOrNull() ?: raw.trim()
+        unsupportedLinkMessage(raw)?.let {
+            error = it
+            return
+        }
         if (!u.startsWith("http")) {
             error = "请填入以 http:// 或 https:// 开头的链接"
             return
@@ -307,7 +355,7 @@ fun DirectLinkDialog(
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
                     if (!clip.isNullOrBlank()) urlText = clip else toast(context, "剪贴板是空的")
-                }, colors = ButtonDefaults.textButtonColorsPrimary())
+                },)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = { runResolve(urlText) },
@@ -329,7 +377,6 @@ fun DirectLinkDialog(
                     TextButton(
                         text = if (onlyWithAudio) "当前：只看含声音格式（点此显示全部）" else "当前：显示全部格式（点此只留含声音）",
                         onClick = { onlyWithAudio = !onlyWithAudio },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
 
@@ -386,8 +433,7 @@ fun DirectLinkDialog(
                 }
             }
 
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
 
@@ -414,7 +460,7 @@ fun MediaLinksShareDialog(
             modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SubT("以下直链带原站防盗链要求时，第三方 App 直接播放可能提示 403；复制/分享后建议配合对应 Referer 或二维码立即下载。")
+            SubT("直链有时效与防盗链要求，第三方 App 直接打开可能提示 403 或过期。分享后请记得提醒对方尽快下载，二维码适合当面扫码立即保存。")
             medias.take(30).forEachIndexed { index, media ->
                 ShareActionsRow(
                     label = media.fileName.ifBlank { "${media.quality.ifBlank { "文件" }} · 第 ${index + 1} 项" },
@@ -430,8 +476,7 @@ fun MediaLinksShareDialog(
                     },
                 )
             }
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
     qrUrl?.let { QrShareDialog(content = it, title = "媒体直链二维码", onDismiss = { qrUrl = null }) }
@@ -472,8 +517,7 @@ fun YtDlpFormatShareDialog(
                     onDownload = { toast(context, "请在结果页点击对应格式的下载按钮（音视频分离会自动合轨）") },
                 )
             }
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
     qrUrl?.let { QrShareDialog(content = it, title = "视频直链二维码", onDismiss = { qrUrl = null }) }
@@ -529,7 +573,6 @@ fun BatchResolveDialog(
                         val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                         if (clip.isNotBlank()) input = clip else toast(context, "剪贴板是空的")
                     },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 Button(
                     onClick = {
@@ -549,7 +592,10 @@ fun BatchResolveDialog(
                                 if (!isActive) break
                                 items = items.mapIndexed { i, b -> if (i == index) b.copy(status = "正在解析…") else b }
                                 val u = initial[index].url
-                                val r = YtDlpEngine.extract(
+                                val unsupportedMsg = unsupportedLinkMessage(u)
+                                val r = if (unsupportedMsg != null) {
+                                    Result.failure<YtDlpInfo>(IllegalArgumentException(unsupportedMsg))
+                                } else YtDlpEngine.extract(
                                     context, u,
                                     cookie = CookieStore.header(context),
                                     cookieFile = CookieStore.activeCookieFilePath(context),
@@ -581,16 +627,14 @@ fun BatchResolveDialog(
                             val text = buildBatchExportText(items)
                             if (text.isBlank()) toast(context, "还没有成功的结果") else DirectLinkHelper.copyToClipboard(context, text, "已复制全部成功结果")
                         },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                     TextButton(
                         text = "分享全部",
                         onClick = {
                             val text = buildBatchExportText(items)
                             if (text.isBlank()) toast(context, "还没有成功的结果")
-                            else runCatching { DirectLinkHelper.shareText(context, text, "分享批量解析结果") }
+                            else runCatching { DirectLinkHelper.shareDirectLink(context, text, "分享批量解析结果") }
                         },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                     if (running) {
                         TextButton(
@@ -600,13 +644,11 @@ fun BatchResolveDialog(
                                 running = false
                                 items = items.map { if (it.status == "正在解析…") it.copy(status = "已取消") else it }
                             },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     } else {
                         TextButton(
                             text = "重新输入",
                             onClick = { items = emptyList() },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     }
                 }
@@ -625,22 +667,45 @@ fun BatchResolveDialog(
                             TextButton(
                                 text = if (expanded) "收起直链" else "展开可选直链并分享",
                                 onClick = { expandedUrl = if (expanded) null else item.url },
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                             if (expanded) {
                                 item.info.formats.filter { it.hasVideo && it.hasAudio }
                                     .sortedByDescending { it.height }.take(6).forEach { fmt ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        SubT("${fmt.height}p · ${fmt.ext.uppercase()}")
-                                        Spacer(Modifier.weight(1f))
-                                        TextButton(text = "复制", onClick = {
-                                            DirectLinkHelper.copyToClipboard(context, fmt.url, "已复制直链")
-                                        }, colors = ButtonDefaults.textButtonColorsPrimary())
-                                        TextButton(text = "分享", onClick = {
-                                            runCatching { DirectLinkHelper.shareText(context, fmt.url) }
-                                        }, colors = ButtonDefaults.textButtonColorsPrimary())
-                                        TextButton(text = "码", onClick = { qrUrl = fmt.url },
-                                            colors = ButtonDefaults.textButtonColorsPrimary())
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            SubT("${fmt.height}p · ${fmt.ext.uppercase()}")
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            ActionIconButton(
+                                                symbol = MiuixIcons.Symbol.Copy,
+                                                contentDescription = "复制直链",
+                                                size = 32.dp,
+                                                iconSize = 17.dp,
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                                background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                                onClick = { DirectLinkHelper.copyToClipboard(context, fmt.url, "已复制直链") },
+                                            )
+                                            ActionIconButton(
+                                                symbol = MiuixIcons.Symbol.Share,
+                                                contentDescription = "分享直链",
+                                                size = 32.dp,
+                                                iconSize = 17.dp,
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                                background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                                onClick = {
+                                                    runCatching { DirectLinkHelper.shareDirectLink(context, fmt.url) }
+                                                },
+                                            )
+                                            ActionIconButton(
+                                                iconRes = R.drawable.ic_qr_code,
+                                                contentDescription = "二维码分享",
+                                                size = 32.dp,
+                                                iconSize = 18.dp,
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                                background = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                                onClick = { qrUrl = fmt.url },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -649,8 +714,7 @@ fun BatchResolveDialog(
                 }
             }
             if (!running) {
-                TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary())
+                TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
             }
         }
     }
@@ -774,7 +838,7 @@ fun WebSniffDialog(
                 Row {
                     TextButton(text = "复制全部链接", onClick = {
                         DirectLinkHelper.copyToClipboard(context, found.joinToString("\n"), "已复制全部嗅探结果")
-                    }, colors = ButtonDefaults.textButtonColorsPrimary())
+                    },)
                 }
                 found.forEach { u ->
                     val kind = when {
@@ -855,8 +919,7 @@ fun WebSniffDialog(
                 )
             }
 
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
     qrUrl?.let { QrShareDialog(content = it, title = "嗅探到的资源链接", onDismiss = { qrUrl = null }) }
@@ -933,7 +996,7 @@ fun CookieManageDialog(
                 runCatching { CookieStore.saveCookiesTxtText(context, netscapeText) }
                     .onSuccess { revision++; message = "已保存 $it 条 Cookie"; toast(context, "已保存 $it 条 Cookie") }
                     .onFailure { message = it.message; toast(context, it.message ?: "格式不正确") }
-            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
+            }, modifier = Modifier.fillMaxWidth(),)
 
             HorizontalDivider()
             T("方式二：直接粘贴浏览器 Cookie 字符串", bold = true)
@@ -959,22 +1022,21 @@ fun CookieManageDialog(
                     CookieStore.saveHeader(context, cookieHeader)
                     revision++
                     toast(context, "Cookie 请求头已保存")
-                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                }, modifier = Modifier.weight(1f),)
                 TextButton(text = "按域名写入 txt", onClick = {
                     runCatching { CookieStore.appendHeaderAsNetscape(context, cookieHeader, domain) }
                         .onSuccess { revision++; toast(context, "已合并写入 cookies.txt，当前共 $it 条") }
                         .onFailure { toast(context, it.message ?: "写入失败") }
-                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                }, modifier = Modifier.weight(1f),)
             }
             TextButton(text = "清空全部 yt-dlp Cookie", onClick = {
                 CookieStore.clear(context)
                 cookieHeader = ""
                 revision++
                 toast(context, "已清空 yt-dlp 网站 Cookie（不影响网盘账号）")
-            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
+            }, modifier = Modifier.fillMaxWidth(),)
             message?.let { T(it, small = true) }
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
 }
@@ -1105,16 +1167,14 @@ fun KernelUpdateDialog(
                     },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
 
             status?.let { T(it, primary = it.startsWith("内核已成功") || it.startsWith("发现")) }
-            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(text = "关闭", onClick = onDismiss, modifier = Modifier.fillMaxWidth(),)
         }
     }
 }
 
 private fun cleanName(name: String): String =
-    name.replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), "_").trim().trim('.').take(80).ifBlank { "video" }
+    CaptionCleaner.cleanFileName(name).ifBlank { "video" }

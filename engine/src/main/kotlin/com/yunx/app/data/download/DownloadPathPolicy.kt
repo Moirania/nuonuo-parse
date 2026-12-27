@@ -52,9 +52,33 @@ internal object DownloadPathPolicy {
         return candidatePath != basePath && candidatePath.startsWith(basePath + File.separator)
     }
 
+    private val bracketTopicRegex = Regex("""[#＃][^\[\]]{1,40}\[话题\][#＃]""")
+    private val hashtagTokenRegex = Regex("""(^|[\s,，。!！?？~～、·|_])((?:[#＃][^\s#＃]+)+)""")
+    private val leftoverHashRegex = Regex("""[#＃]+""")
+    private val multiSpaceRegex = Regex("""[ \t]{2,}""")
+
+    /** 去掉文件名里的 #话题标签（含小红书 [话题] 与全角＃），保护 C# 等写法并压掉多余空格。 */
+    fun stripHashtags(text: String): String {
+        return text.replace("\r\n", "\n").split('\n')
+            .map { raw ->
+                var s = bracketTopicRegex.replace(raw, " ")
+                s = hashtagTokenRegex.replace(s) { m -> "${m.groupValues[1]} " }
+                s = leftoverHashRegex.replace(s, " ")
+                multiSpaceRegex.replace(s, " ").trim(' ', '\t')
+            }
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+    }
+
     fun sanitizeName(name: String): String {
-        var cleaned = name
-            .replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_")
+        // 先拆扩展名，避免末尾「#标签.mp4」把扩展名一起吃进标签里删掉
+        val dotIdx = name.lastIndexOf('.')
+        val hasExt = dotIdx > 0 && name.length - dotIdx in 2..9
+        val ext = if (hasExt) name.substring(dotIdx) else ""
+        val stem = if (hasExt) name.substring(0, dotIdx) else name
+        val cleanStem = stripHashtags(stem).take(64).trimEnd(' ', '.', '~')
+        var cleaned = (cleanStem.ifBlank { stem.replace("#", "").trim().take(40) } + ext)
+            .replace(Regex("[\\\\/:*?\"<>|\u0000-\u001f]"), "_")
             .trim()
         if (cleaned.length > 120) {
             val ext = cleaned.substringAfterLast('.', "").take(10)

@@ -51,6 +51,7 @@ object ClipboardLinkDetector {
         val host = url.substringAfter("://").substringBefore('/').lowercase()
         return when {
             host == "github.com" || host.endsWith(".github.com") || host == "githubusercontent.com" -> "GitHub"
+            host == "cnb.cool" || host.endsWith(".cnb.cool") -> "CNB"
             host.endsWith("youtube.com") || host == "youtu.be" -> "YouTube"
             host.endsWith("x.com") || host.endsWith("twitter.com") -> "X"
             host.endsWith("tiktok.com") -> "TikTok"

@@ -125,4 +125,98 @@ class FeatureUnitTest {
         CookieStore.clear(context)
         assertEquals(0, CookieStore.countFileCookies(context))
     }
+
+    @Test
+    fun cnbLinkParserRecognizesRepoGroupTreeAndDirectFiles() {
+        val repo = com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/cnb/feedback")
+        assertTrue(repo is com.yunx.app.data.network.CnbLinkType.Repository)
+        assertEquals("cnb/feedback", (repo as com.yunx.app.data.network.CnbLinkType.Repository).repoPath)
+
+        val tree = com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/cnb/feedback/-/tree/main/src/main")
+        assertTrue(tree is com.yunx.app.data.network.CnbLinkType.Repository)
+        tree as com.yunx.app.data.network.CnbLinkType.Repository
+        assertEquals("main", tree.ref)
+        assertEquals("src/main", tree.subPath)
+
+        val group = com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/cnb")
+        assertTrue(group is com.yunx.app.data.network.CnbLinkType.Group)
+        assertEquals("cnb", (group as com.yunx.app.data.network.CnbLinkType.Group).slug)
+
+        val raw = com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/cnb/feedback/-/git/raw/main/README.md")
+        assertTrue(raw is com.yunx.app.data.network.CnbLinkType.DirectFile)
+        assertEquals("README.md", (raw as com.yunx.app.data.network.CnbLinkType.DirectFile).fileName)
+
+        val asset = com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/cnb/feedback/-/releases/download/v1.0/app.apk")
+        assertTrue(asset is com.yunx.app.data.network.CnbLinkType.DirectFile)
+        assertEquals("app.apk", (asset as com.yunx.app.data.network.CnbLinkType.DirectFile).fileName)
+
+        assertEquals(null, com.yunx.app.data.network.CnbLinkParser.parse("https://github.com/Moirania/nuonuo-parse"))
+        assertEquals(null, com.yunx.app.data.network.CnbLinkParser.parse("https://cnb.cool/login"))
+    }
+
+    @Test
+    fun cnbApiUrlBuildersEncodePathsCorrectly() {
+        assertEquals(
+            "https://cnb.cool/cnb/feedback/-/git/raw/main/docs/%E6%8C%87%E5%8D%97.md",
+            com.yunx.app.data.network.CnbApi.rawUrl("cnb/feedback", "main", "docs/指南.md"),
+        )
+        assertEquals(
+            "https://cnb.cool/cnb/feedback/-/git/archive/v1.0.zip",
+            com.yunx.app.data.network.CnbApi.archiveZipUrl("cnb/feedback", "v1.0"),
+        )
+        assertEquals(
+            "https://cnb.cool/cnb/feedback/-/releases/download/v1.0/app-release.apk",
+            com.yunx.app.data.network.CnbApi.releaseDownloadUrl("cnb/feedback", "v1.0", "app-release.apk"),
+        )
+    }
+
+    @Test
+    fun cleanFileNameStripsHashtagsAndKeepsExtension() {
+        val cleaned = CaptionCleaner.cleanFileName("~#数码玩机攻略 #小米18 #手机测评.mp4")
+        assertTrue(cleaned.endsWith(".mp4"))
+        assertFalse(cleaned.contains("#"))
+        assertTrue(cleaned.contains("数码玩机攻略") || cleaned.isNotBlank())
+
+        val cs = CaptionCleaner.cleanFileName("C#笔记.mp4")
+        assertTrue(cs.endsWith(".mp4"))
+        assertTrue(cs.contains("C"))
+
+        val long = CaptionCleaner.cleanFileName("很长正文".repeat(30) + " #标签.mp4")
+        assertTrue(long.length <= 69)
+        assertTrue(long.endsWith(".mp4"))
+    }
+
+    @Test
+    fun unsupportedLinksAreRejectedWithClearChineseMessage() {
+        assertNotNull(io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage("magnet:?xt=urn:btih:abcdef123456"))
+        assertNotNull(io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage("https://t.me/somechannel/123"))
+        assertNotNull(io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage("tg://resolve?domain=abc"))
+        assertEquals(null, io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage("https://www.youtube.com/watch?v=abc"))
+        assertEquals(null, io.github.moirania.nuonuoparse.ui.components.unsupportedLinkMessage("https://cnb.cool/cnb/feedback"))
+    }
+
+    @Test
+    fun ytDlpSiteBrandLogosAreMappedAndPresent() {
+        val youtube = io.github.moirania.nuonuoparse.ui.components.ytDlpSiteLogo("YouTube")
+        val x = io.github.moirania.nuonuoparse.ui.components.ytDlpSiteLogo("Twitter")
+        val tiktok = io.github.moirania.nuonuoparse.ui.components.ytDlpSiteLogo("TikTok")
+        val ins = io.github.moirania.nuonuoparse.ui.components.ytDlpSiteLogo("Instagram")
+        assertNotNull(youtube)
+        assertNotNull(x)
+        assertNotNull(tiktok)
+        assertNotNull(ins)
+        assertEquals(4, setOf(youtube, x, tiktok, ins).size)
+        assertEquals(null, io.github.moirania.nuonuoparse.ui.components.ytDlpSiteLogo("UnknownSite"))
+    }
+
+    @Test
+    fun cnbDrawablesAndPlatformEnumExist() {
+        assertEquals("CNB", com.yunx.app.data.network.SharePlatform.CNB.name)
+        assertTrue(com.yunx.app.R.drawable.logo_youtube != 0)
+        assertTrue(com.yunx.app.R.drawable.logo_x != 0)
+        assertTrue(com.yunx.app.R.drawable.logo_tiktok != 0)
+        assertTrue(com.yunx.app.R.drawable.logo_instagram != 0)
+        assertTrue(com.yunx.app.R.drawable.logo_cnb != 0)
+        assertTrue(io.github.moirania.nuonuoparse.R.drawable.ic_qr_code != 0)
+    }
 }

@@ -65,6 +65,7 @@ fun SharePlatform.toNetdiskLoginKey(): String? = when (this) {
     SharePlatform.ILANZOU -> DownloadPlatform.ILANZOU
     SharePlatform.LANZOU -> DownloadPlatform.LANZOU
     SharePlatform.GITHUB -> null
+    SharePlatform.CNB -> null
 }
 
 fun VideoPlatform.toLoginTarget(openManage: Boolean = false): LoginTarget =

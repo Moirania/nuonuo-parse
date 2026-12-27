@@ -903,7 +903,6 @@ private fun ThemeDialog(
                     text = "导入主题图片",
                     onClick = { runCatching { imagePicker.launch("image/*") } },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 if (themeImagePath != null) {
                     TextButton(
@@ -913,7 +912,6 @@ private fun ThemeDialog(
                             onAppearanceChange(PRESET_CUSTOM, currentColor.toArgb(), customThemeStyle, null)
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }
@@ -1125,14 +1123,12 @@ private fun FontDialog(
                         message = "已恢复默认字体"
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
             TextButton(
                 text = "关闭",
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
     }

@@ -401,7 +401,6 @@ private fun NetdiskLoginHost(target: LoginTarget.Netdisk, onClose: () -> Unit) {
                         text = "取消",
                         onClick = { renameTarget = null },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                     Button(
                         onClick = {
@@ -510,19 +509,16 @@ private fun NetdiskAccountCard(
                     onClick = onSetPrimary,
                     enabled = !acc.isPrimary,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "改备注",
                     onClick = onRename,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "退出",
                     onClick = onRemove,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }
@@ -613,7 +609,6 @@ private fun VideoLoginHost(target: LoginTarget.Video, onClose: () -> Unit) {
                         text = "取消",
                         onClick = { renameAcc = null },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                     Button(
                         onClick = {

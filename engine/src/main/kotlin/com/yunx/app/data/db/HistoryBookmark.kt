@@ -20,6 +20,8 @@ package com.yunx.app.data.db
 
 import com.yunx.app.data.network.GitHubLinkParser
 import com.yunx.app.data.network.GitHubLinkType
+import com.yunx.app.data.network.CnbLinkParser
+import com.yunx.app.data.network.CnbLinkType
 import com.yunx.app.data.network.ShareLinkParser
 import com.yunx.app.data.network.video.VideoLinkParser
 import java.net.URI
@@ -54,7 +56,13 @@ private fun historyBookmarkIdentity(link: String, sourceType: String): HistoryBo
         HistoryEntity.SOURCE_VIDEO -> VideoLinkParser.parse(link)
             ?.takeUnless { it.isShortLink || it.id.isBlank() }
             ?.let { HistoryBookmarkIdentity(it.platform.name, it.kind, listOf(it.id)) }
-        HistoryEntity.SOURCE_GITHUB -> when (val parsed = GitHubLinkParser.parse(link)) {
+        HistoryEntity.SOURCE_GITHUB -> CnbLinkParser.parse(link)?.let { cnb ->
+            when (cnb) {
+                is CnbLinkType.Repository -> HistoryBookmarkIdentity("CNB", "repository", listOf(cnb.repoPath.lowercase(Locale.ROOT)))
+                is CnbLinkType.Group -> HistoryBookmarkIdentity("CNB", "group", listOf(cnb.slug.lowercase(Locale.ROOT)))
+                is CnbLinkType.DirectFile -> HistoryBookmarkIdentity("CNB", "file", listOf(cnb.url))
+            }
+        } ?: when (val parsed = GitHubLinkParser.parse(link)) {
             is GitHubLinkType.Repository -> HistoryBookmarkIdentity(
                 "GITHUB", "repository", listOf(parsed.owner.lowercase(Locale.ROOT), parsed.repo.lowercase(Locale.ROOT))
             )

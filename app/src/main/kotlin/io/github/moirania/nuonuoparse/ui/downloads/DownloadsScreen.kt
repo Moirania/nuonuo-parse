@@ -45,11 +45,13 @@ import androidx.compose.ui.unit.dp
 import com.yunx.app.data.db.DownloadTaskEntity
 import com.yunx.app.data.download.DownloadStats
 import com.yunx.app.ui.viewmodel.DownloadViewModel
+import io.github.moirania.nuonuoparse.ui.components.ActionIconButton
 import io.github.moirania.nuonuoparse.ui.components.formatDuration
 import io.github.moirania.nuonuoparse.ui.components.formatSize
 import io.github.moirania.nuonuoparse.ui.components.formatSpeed
 import io.github.moirania.nuonuoparse.ui.components.InAppImageDialog
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
+import io.github.moirania.nuonuoparse.util.CaptionCleaner
 import io.github.moirania.nuonuoparse.util.DownloadFileOpener
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -98,21 +100,37 @@ fun DownloadsScreen(viewModel: DownloadViewModel) {
             scrollBehavior = scrollBehavior,
             actions = {
                 if (tasks.isNotEmpty()) {
-                    TextButton(
-                        text = "全部暂停",
-                        onClick = { viewModel.pauseAll() },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                    TextButton(
-                        text = "全部继续",
-                        onClick = { viewModel.resumeAll() },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                    TextButton(
-                        text = "清空",
-                        onClick = { showClearConfirm = true },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
+                    val ctx = LocalContext.current
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(end = 6.dp),
+                    ) {
+                        ActionIconButton(
+                            symbol = MiuixIcons.Symbol.Pause,
+                            contentDescription = "全部暂停",
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            onClick = {
+                                viewModel.pauseAll()
+                                Toast.makeText(ctx, "已全部暂停下载任务", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                        ActionIconButton(
+                            symbol = MiuixIcons.Symbol.Play,
+                            contentDescription = "全部继续",
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            onClick = {
+                                viewModel.resumeAll()
+                                Toast.makeText(ctx, "已继续全部可下载任务", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                        ActionIconButton(
+                            symbol = MiuixIcons.Symbol.Delete,
+                            contentDescription = "清空下载列表",
+                            tint = MiuixTheme.colorScheme.error,
+                            onClick = { showClearConfirm = true },
+                        )
+                    }
                 }
             },
         )
@@ -197,7 +215,6 @@ fun DownloadsScreen(viewModel: DownloadViewModel) {
                 text = "取消",
                 onClick = { showClearConfirm = false },
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
             Button(
                 onClick = {
@@ -261,7 +278,7 @@ private fun TaskCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = task.fileName.ifBlank { "未命名文件" },
+                    text = CaptionCleaner.cleanFileName(task.fileName).ifBlank { task.fileName.ifBlank { "未命名文件" } },
                     style = MiuixTheme.textStyles.title4,
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -281,50 +298,49 @@ private fun TaskCard(
                 )
             }
             Spacer(Modifier.size(8.dp))
-            when (task.status) {
-                DownloadTaskEntity.STATUS_DOWNLOADING,
-                DownloadTaskEntity.STATUS_PENDING,
-                -> {
-                    IconButton(onClick = onPause) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Pause),
-                            contentDescription = "暂停",
-                            modifier = Modifier.size(22.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                when (task.status) {
+                    DownloadTaskEntity.STATUS_DOWNLOADING,
+                    DownloadTaskEntity.STATUS_PENDING,
+                    -> ActionIconButton(
+                        symbol = MiuixIcons.Symbol.Pause,
+                        contentDescription = "暂停",
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                        tint = MiuixTheme.colorScheme.primary,
+                        onClick = onPause,
+                    )
 
-                DownloadTaskEntity.STATUS_PAUSED,
-                DownloadTaskEntity.STATUS_FAILED,
-                -> {
-                    IconButton(onClick = onResume) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Play),
-                            contentDescription = "继续",
-                            modifier = Modifier.size(22.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                    DownloadTaskEntity.STATUS_PAUSED,
+                    DownloadTaskEntity.STATUS_FAILED,
+                    -> ActionIconButton(
+                        symbol = MiuixIcons.Symbol.Play,
+                        contentDescription = "继续",
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                        tint = MiuixTheme.colorScheme.primary,
+                        onClick = onResume,
+                    )
 
-                DownloadTaskEntity.STATUS_COMPLETED -> {
-                    IconButton(onClick = onRedownload) {
-                        Icon(
-                            imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Refresh),
-                            contentDescription = "重新下载",
-                            modifier = Modifier.size(22.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
+                    DownloadTaskEntity.STATUS_COMPLETED -> ActionIconButton(
+                        symbol = MiuixIcons.Symbol.Refresh,
+                        contentDescription = "重新下载",
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                        tint = MiuixTheme.colorScheme.primary,
+                        onClick = onRedownload,
+                    )
                 }
-            }
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = rememberSymbolIcon(MiuixIcons.Symbol.Delete),
+                ActionIconButton(
+                    symbol = MiuixIcons.Symbol.Delete,
                     contentDescription = "删除任务",
-                    modifier = Modifier.size(22.dp),
+                    size = 38.dp,
+                    iconSize = 20.dp,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    onClick = onRemove,
                 )
             }
         }
@@ -362,7 +378,6 @@ private fun TaskCard(
                     text = if (DownloadFileOpener.isImage(task.fileName)) "软件内看图片" else "打开文件",
                     onClick = { openDirectly() },
                     modifier = Modifier.weight(1.2f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 TextButton(
                     text = "所在目录",
@@ -372,7 +387,6 @@ private fun TaskCard(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }

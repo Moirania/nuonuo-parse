@@ -19,6 +19,24 @@ data class CleanedCaption(
  */
 object CaptionCleaner {
 
+    /** 生成干净的展示文件名：去掉 #话题标签（保护扩展名），正文截断到 64 字并保留原扩展名。 */
+    fun cleanFileName(raw: String): String {
+        val name = raw.trim()
+        if (name.isEmpty()) return ""
+        val dotIdx = name.lastIndexOf('.')
+        val hasExt = dotIdx > 0 && name.length - dotIdx in 2..9
+        val ext = if (hasExt) name.substring(dotIdx) else ""
+        val stem = if (hasExt) name.substring(0, dotIdx) else name
+        val cleanStem = stripHashtags(stem).text
+            .replace('\n', ' ')
+            .replace(multiSpaceRegex, " ")
+            .take(64)
+            .trimEnd(' ', '.', '~')
+            .replace("#", "")
+            .ifBlank { stem.replace("#", "").take(40).trim() }
+        return cleanStem + ext
+    }
+
     private val pairedTopicRegex = Regex("""[#＃][^\s#＃\[\]]{0,40}\[话题\][#＃]?""")
     private val singleTagRegex = Regex("""(?<![A-Za-z0-9])[#＃][^\s#＃,，。！？!?、；;：:（）()\[\]【】「」"“”'’]{1,40}""")
     private val leftoverHashRegex = Regex("""(?<=\s)[#＃]+(?=\s|$)""")

@@ -58,6 +58,11 @@ import com.yunx.app.data.network.UCApi
 import com.yunx.app.data.network.XunleiApi
 import com.yunx.app.data.prefs.SettingsRepository
 import com.yunx.app.data.network.GitHubApi
+import com.yunx.app.data.network.CnbApi
+import com.yunx.app.data.network.CnbLinkParser
+import com.yunx.app.data.network.CnbLinkType
+import com.yunx.app.data.network.CnbRelease
+import com.yunx.app.data.network.CnbRepoSummary
 import com.yunx.app.data.network.GitHubCommitDateCache
 import com.yunx.app.data.network.GitHubResponseCache
 import com.yunx.app.data.network.GitHubLinkParser
@@ -623,6 +628,10 @@ class ResolveViewModel(
             batchGitHubDownload(files)
             return
         }
+        if (currentPlatform == SharePlatform.CNB) {
+            batchCnbDownload(files)
+            return
+        }
         val s = session ?: return
         viewModelScope.launch {
             isBatchWorking = true
@@ -865,6 +874,14 @@ class ResolveViewModel(
     // ---------- GitHub 平台状态 ----------
 
     /** 当前浏览的 GitHub 仓库（仓库根目录/代码/Releases 时非空） */
+    private val cnbApi: CnbApi = CnbApi()
+    private var currentCnbRepoPath: String? = null
+    private var currentCnbBranch: String = "main"
+    private val currentCnbReleases = mutableListOf<CnbRelease>()
+    private var currentCnbAssetList: List<com.yunx.app.data.network.CnbReleaseAsset> = emptyList()
+    private var currentCnbGroupSlug: String? = null
+    private val currentCnbGroupRepos = mutableListOf<CnbRepoSummary>()
+
     private var currentGitHubRepo: GitHubRepo? = null
 
     /** 当前浏览的 GitHub 账号/组织（账号仓库列表时非空） */
@@ -907,6 +924,10 @@ class ResolveViewModel(
     /** 当前是否为 GitHub 平台（UI 据此渲染 README/forked from/徽章等额外内容） */
     val isGitHubPlatform: Boolean get() = currentPlatform == SharePlatform.GITHUB
 
+    /** 代码仓库浏览平台（GitHub / CNB）：UI 据此显示 README、Releases 徽章与下拉刷新 */
+    val isRepoBrowsePlatform: Boolean
+        get() = currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB
+
     /**
      * 当前是否停在某个仓库的首页（仓库根目录）：fid 为 `github:root`（链接直达 / 跳上游仓库）
      * 或 `github:repo:owner/name`（从账号仓库列表点进来）。
@@ -914,8 +935,10 @@ class ResolveViewModel(
      * 返回账号仓库列表（github:account_root）也不残留。
      */
     val githubAtRepoRoot: Boolean
-        get() = isGitHubPlatform &&
-            (currentDirFid == "github:root" || currentDirFid.startsWith("github:repo:"))
+        get() = (isGitHubPlatform &&
+            (currentDirFid == "github:root" || currentDirFid.startsWith("github:repo:"))) ||
+            (currentPlatform == SharePlatform.CNB &&
+                (currentDirFid == "cnb:root" || currentDirFid.startsWith("cnb:openrepo:")))
 
     /** GitHub 下拉刷新指示器状态 */
     var githubRefreshing by mutableStateOf(false)
@@ -927,6 +950,19 @@ class ResolveViewModel(
      * Releases→重新分页、账号→重新拉仓库列表；失败保持现有数据不崩。非 GitHub 平台忽略。
      */
     fun refreshGitHubCurrentNode() {
+        if (currentPlatform == SharePlatform.CNB) {
+            if (githubRefreshing) return
+            cnbApi.clearCache()
+            viewModelScope.launch {
+                githubRefreshing = true
+                try {
+                    loadCnbDir(currentDirFid)
+                } finally {
+                    githubRefreshing = false
+                }
+            }
+            return
+        }
         if (!isGitHubPlatform || githubRefreshing) return
         invalidateCurrentGitHubCache()
         viewModelScope.launch {
@@ -970,11 +1006,11 @@ class ResolveViewModel(
     }
 
     /** README 渲染用：当前仓库 owner（账号/组织浏览或无仓库时为 null） */
-    val githubRepoOwner: String? get() = currentGitHubRepo?.owner
+    val githubRepoOwner: String? get() = if (currentPlatform == SharePlatform.CNB) currentCnbRepoPath else currentGitHubRepo?.owner
     /** README 渲染用：当前仓库名 */
-    val githubRepoName: String? get() = currentGitHubRepo?.name
+    val githubRepoName: String? get() = if (currentPlatform == SharePlatform.CNB) "cnb" else currentGitHubRepo?.name
     /** README 渲染用：默认分支（用于相对链接补全） */
-    val githubDefaultBranch: String? get() = currentGitHubRepo?.defaultBranch
+    val githubDefaultBranch: String? get() = if (currentPlatform == SharePlatform.CNB) currentCnbBranch else currentGitHubRepo?.defaultBranch
 
     /** 当前平台凭证（夸克/UC/百度/139/115 用 cookie，迅雷/123 用 access_token；GitHub 无需凭证） */
     private suspend fun currentCredential(): String? = when (currentPlatform) {
@@ -987,7 +1023,7 @@ class ResolveViewModel(
         SharePlatform.GUANGYA -> guangyaAccountRepository.ensureAccessToken()
         SharePlatform.ILANZOU -> ilanzouAccountRepository.getAccount()?.appToken
         SharePlatform.LANZOU -> lanzouAccountRepository.getAccount()?.cookie
-        SharePlatform.GITHUB -> null
+        SharePlatform.GITHUB, SharePlatform.CNB -> null
         else -> accountRepository.getAccount()?.cookie
     }
 
@@ -1074,6 +1110,7 @@ class ResolveViewModel(
         SharePlatform.ILANZOU -> ""
         SharePlatform.LANZOU -> ""
         SharePlatform.GITHUB -> "github:root"
+        SharePlatform.CNB -> "cnb:root"
         else -> QuarkConstants.DEFAULT_PDIR_FID
     }
 
@@ -1088,6 +1125,7 @@ class ResolveViewModel(
         SharePlatform.ILANZOU -> AppStrings.get(R.string.rs_platform_ilanzou)
         SharePlatform.LANZOU -> AppStrings.get(R.string.rs_platform_lanzou)
         SharePlatform.GITHUB -> "GitHub"
+        SharePlatform.CNB -> "CNB"
         else -> AppStrings.get(R.string.rs_platform_quark)
     }
 
@@ -1339,6 +1377,11 @@ class ResolveViewModel(
             startGitHubResolve(github)
             return
         }
+        val cnb = CnbLinkParser.parse(link)
+        if (cnb != null) {
+            startCnbResolve(cnb)
+            return
+        }
         viewModelScope.launch {
             uiState = ResolveUiState.Loading
             // 口令兜底（既不是分享链接、也不是 GitHub 链接）：
@@ -1437,7 +1480,7 @@ class ResolveViewModel(
     fun startUpdateDownload(link: String) {
         updateFallbackToResolve = false
         viewModelScope.launch {
-            if (GitHubLinkParser.parse(link) != null) {
+            if (GitHubLinkParser.parse(link) != null || CnbLinkParser.parse(link) != null) {
                 fallbackToResolve(link, null)
                 return@launch
             }
@@ -1543,6 +1586,10 @@ class ResolveViewModel(
         githubReadme = null
         githubParentFullName = null
         githubBadges = emptyMap()
+        currentCnbRepoPath = null
+        currentCnbReleases.clear()
+        currentCnbGroupSlug = null
+        currentCnbGroupRepos.clear()
         dirStack.clear()
         pathNames = emptyList()
         viewModelScope.launch {
@@ -1967,6 +2014,23 @@ class ResolveViewModel(
             }
             return
         }
+        if (currentPlatform == SharePlatform.CNB) {
+            if (file.fid.startsWith("cnb:more_")) {
+                viewModelScope.launch {
+                    uiState = ResolveUiState.Loading
+                    loadCnbDir(file.fid)
+                }
+                return
+            }
+            dirStack.addLast(currentDirFid)
+            pathNames = pathNames + file.fname
+            currentDirFid = file.fid
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCnbDir(file.fid)
+            }
+            return
+        }
         val s = session ?: return
         dirStack.addLast(currentDirFid)
         pathNames = pathNames + file.fname
@@ -1992,6 +2056,16 @@ class ResolveViewModel(
             }
             return
         }
+        if (currentPlatform == SharePlatform.CNB) {
+            if (dirStack.isEmpty()) return
+            currentDirFid = dirStack.removeLast()
+            pathNames = pathNames.dropLast(1)
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCnbDir(currentDirFid)
+            }
+            return
+        }
         val s = session ?: return
         if (dirStack.isEmpty()) return
         currentDirFid = dirStack.removeLast()
@@ -2013,6 +2087,455 @@ class ResolveViewModel(
     }
 
     /** 返回输入页 */
+
+    // ---------- CNB（cnb.cool）公开仓库浏览与下载 ----------
+
+    private fun cnbEncode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
+    private fun cnbDecode(s: String): String = java.net.URLDecoder.decode(s, "UTF-8")
+
+    private fun saveCnbHistory(link: String, title: String, identity: String) {
+        saveHistory(
+            HistoryEntity(
+                id = historyId(HistoryEntity.SOURCE_GITHUB, SharePlatform.CNB.name, identity),
+                sourceType = HistoryEntity.SOURCE_GITHUB,
+                platform = SharePlatform.CNB.name,
+                link = link,
+                title = title,
+                detail = "CNB",
+                lastResolvedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    fun startCnbResolve(linkType: CnbLinkType) {
+        currentPlatform = SharePlatform.CNB
+        isGuest = false
+        currentPwd = null
+        currentGitHubRepo = null
+        currentGitHubOwner = null
+        currentGitHubReleases.clear()
+        currentGitHubRepos.clear()
+        githubParentFullName = null
+        githubBadges = emptyMap()
+        githubReadme = null
+        currentCnbReleases.clear()
+        currentCnbGroupRepos.clear()
+        currentCnbGroupSlug = null
+        dirStack.clear()
+        pathNames = emptyList()
+        viewModelScope.launch {
+            uiState = ResolveUiState.Loading
+            when (linkType) {
+                is CnbLinkType.DirectFile -> {
+                    currentCnbRepoPath = null
+                    currentLink = linkType.url
+                    session = ShareSession(shareId = "cnb:direct", stoken = "", title = linkType.fileName)
+                    downloadLink = DownloadLink(
+                        fid = "cnb:direct",
+                        filename = linkType.fileName,
+                        downloadUrl = linkType.url,
+                        size = -1,
+                    )
+                    uiState = ResolveUiState.Idle
+                    saveCnbHistory(linkType.url, linkType.fileName, "file:${linkType.url}")
+                }
+                is CnbLinkType.Repository -> {
+                    val repoPath = linkType.repoPath
+                    var branch = linkType.ref?.takeIf { it.isNotBlank() } ?: cnbApi.getDefaultBranch(repoPath)
+                    if (branch == null && linkType.ref != null) {
+                        branch = cnbApi.getDefaultBranch(repoPath)
+                    }
+                    if (branch == null) {
+                        // 多段路径也可能是一个子组织空间：仓库探测失败则回退组织公开仓库列表
+                        val groupItems = cnbApi.getGroupRepos(repoPath)
+                        if (groupItems != null) {
+                            openCnbGroupLanding(repoPath, groupItems)
+                            return@launch
+                        }
+                        uiState = ResolveUiState.Error(
+                            "获取 CNB 仓库信息失败：$repoPath（仅支持公开仓库，链接形如 https://cnb.cool/组织/仓库）"
+                        )
+                        return@launch
+                    }
+                    currentCnbRepoPath = repoPath
+                    currentCnbBranch = branch
+                    currentLink = "https://cnb.cool/$repoPath"
+                    session = ShareSession(shareId = "cnb:$repoPath", stoken = "", title = repoPath)
+                    currentDirFid = "cnb:root"
+                    loadCnbRoot()
+                    saveCnbHistory(currentLink.orEmpty(), repoPath, "repo:${repoPath.lowercase()}")
+                }
+                is CnbLinkType.Group -> {
+                    val items = cnbApi.getGroupRepos(linkType.slug)
+                    if (items != null) {
+                        openCnbGroupLanding(linkType.slug, items)
+                        return@launch
+                    }
+                    // 兜底：单段路径也可能是特殊顶层仓库
+                    val branch = cnbApi.getDefaultBranch(linkType.slug)
+                    if (branch != null) {
+                        currentCnbRepoPath = linkType.slug
+                        currentCnbBranch = branch
+                        currentLink = "https://cnb.cool/${linkType.slug}"
+                        session = ShareSession(shareId = "cnb:${linkType.slug}", stoken = "", title = linkType.slug)
+                        currentDirFid = "cnb:root"
+                        loadCnbRoot()
+                        return@launch
+                    }
+                    uiState = ResolveUiState.Error("获取 CNB 空间仓库列表失败：${linkType.slug}（公开组织/仓库链接形如 cnb.cool/cnb 或 cnb.cool/组织/仓库）")
+                }
+            }
+        }
+    }
+
+    private suspend fun openCnbGroupLanding(slug: String, firstItems: List<CnbRepoSummary>) {
+        currentCnbGroupSlug = slug
+        currentCnbGroupRepos.clear()
+        val seen = HashSet<String>()
+        currentCnbGroupRepos.addAll(firstItems.filter { seen.add(it.path) })
+        currentLink = "https://cnb.cool/$slug"
+        session = ShareSession(shareId = "cnb:group:$slug", stoken = "", title = "$slug（CNB 仓库列表）")
+        currentDirFid = "cnb:group"
+        pathNames = emptyList()
+        dirStack.clear()
+        githubReadme = null
+        renderCnbGroupList(loadedPageSize = firstItems.size)
+        saveCnbHistory(currentLink.orEmpty(), "$slug（CNB）", "group:${slug.lowercase()}")
+    }
+
+    private suspend fun loadCnbGroupRepos(firstPage: Boolean, page: Int) {
+        val slug = currentCnbGroupSlug ?: return
+        if (firstPage) currentCnbGroupRepos.clear()
+        val items = cnbApi.getGroupRepos(slug, page = page, pageSize = 50)
+        if (items == null && firstPage) {
+            uiState = ResolveUiState.Error("获取 CNB 仓库列表失败：$slug")
+            return
+        }
+        if (items != null) {
+            val seen = currentCnbGroupRepos.mapTo(HashSet()) { it.path }
+            currentCnbGroupRepos.addAll(items.filter { seen.add(it.path) })
+        }
+        renderCnbGroupList(loadedPageSize = items?.size ?: 0)
+    }
+
+    private fun renderCnbGroupList(loadedPageSize: Int) {
+        val slug = currentCnbGroupSlug ?: return
+        val files = currentCnbGroupRepos.map { item ->
+            ShareFile(
+                fid = "cnb:openrepo:${cnbEncode(item.path)}",
+                fname = item.name,
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = item.updatedAt.orEmpty(),
+            )
+        }.toMutableList()
+        if (loadedPageSize >= 50) {
+            val nextPage = (currentCnbGroupRepos.size / 50) + 1
+            files.add(
+                ShareFile(
+                    fid = "cnb:more_grp:$nextPage",
+                    fname = AppStrings.get(R.string.rs_load_more),
+                    fsize = -1,
+                    isdir = true,
+                    pdirFid = "",
+                    fidToken = "",
+                )
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadCnbDir(fid: String) {
+        when {
+            fid == "cnb:root" -> loadCnbRoot()
+            fid == "cnb:code" -> loadCnbCodeDir("")
+            fid.startsWith("cnb:dir:") -> loadCnbCodeDir(cnbDecode(fid.removePrefix("cnb:dir:")))
+            fid == "cnb:releases" -> loadCnbReleases(firstPage = true, page = 1)
+            fid.startsWith("cnb:release:") -> loadCnbReleaseAssets(cnbDecode(fid.removePrefix("cnb:release:")))
+            fid.startsWith("cnb:more_rel:") -> {
+                val p = fid.removePrefix("cnb:more_rel:").toIntOrNull() ?: return
+                loadCnbReleases(firstPage = false, page = p)
+            }
+            fid == "cnb:group" -> loadCnbGroupRepos(firstPage = true, page = 1)
+            fid.startsWith("cnb:more_grp:") -> {
+                val p = fid.removePrefix("cnb:more_grp:").toIntOrNull() ?: return
+                loadCnbGroupRepos(firstPage = false, page = p)
+            }
+            fid.startsWith("cnb:openrepo:") -> {
+                val repoPath = cnbDecode(fid.removePrefix("cnb:openrepo:"))
+                val branch = cnbApi.getDefaultBranch(repoPath)
+                if (branch == null) {
+                    uiState = ResolveUiState.Error("打开 CNB 仓库失败：$repoPath")
+                    return
+                }
+                currentCnbRepoPath = repoPath
+                currentCnbBranch = branch
+                githubReadme = null
+                currentCnbReleases.clear()
+                currentLink = "https://cnb.cool/$repoPath"
+                session = ShareSession(shareId = "cnb:$repoPath", stoken = "", title = repoPath)
+                loadCnbRoot()
+            }
+            else -> uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_unknown_dir, fid))
+        }
+    }
+
+    private suspend fun loadCnbRoot() {
+        val repoPath = currentCnbRepoPath ?: return
+        val branch = currentCnbBranch
+        githubBadges = emptyMap()
+        githubParentFullName = null
+        viewModelScope.launch {
+            githubReadme = cnbApi.getReadme(repoPath, branch)
+        }
+        val files = listOf(
+            ShareFile(
+                fid = "cnb:code",
+                fname = AppStrings.get(R.string.rs_github_code),
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+            ),
+            ShareFile(
+                fid = "cnb:releases",
+                fname = "Releases",
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+            ),
+        )
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadCnbCodeDir(dirPath: String) {
+        val repoPath = currentCnbRepoPath ?: return
+        val branch = currentCnbBranch
+        val entries = cnbApi.listDir(repoPath, branch, dirPath)
+        if (entries == null) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_github_load_dir_failed))
+            return
+        }
+        githubBadges = emptyMap()
+        val files = mutableListOf<ShareFile>()
+        if (dirPath.isBlank()) {
+            val zipName = "${repoPath.substringAfterLast('/')}-$branch.zip"
+            files.add(
+                ShareFile(
+                    fid = "cnb:zip",
+                    fname = zipName,
+                    fsize = -1,
+                    isdir = false,
+                    pdirFid = "",
+                    fidToken = "",
+                )
+            )
+        }
+        for (e in entries) {
+            if (e.isDir) {
+                files.add(
+                    ShareFile(
+                        fid = "cnb:dir:${cnbEncode(e.path)}",
+                        fname = e.name,
+                        fsize = -1,
+                        isdir = true,
+                        pdirFid = "",
+                        fidToken = "",
+                    )
+                )
+            } else {
+                files.add(
+                    ShareFile(
+                        fid = "cnb:file:${cnbEncode(e.path)}",
+                        fname = e.name,
+                        fsize = e.size,
+                        isdir = false,
+                        pdirFid = "",
+                        fidToken = "",
+                    )
+                )
+            }
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadCnbReleases(firstPage: Boolean, page: Int) {
+        val repoPath = currentCnbRepoPath ?: return
+        if (firstPage) currentCnbReleases.clear()
+        val rels = cnbApi.getReleases(repoPath, page = page, pageSize = 50)
+        if (rels == null && firstPage) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_github_load_releases_failed))
+            return
+        }
+        if (rels != null) {
+            val seen = currentCnbReleases.mapTo(HashSet()) { it.tagName }
+            currentCnbReleases.addAll(rels.filter { seen.add(it.tagName) })
+        }
+        val badgeMap = mutableMapOf<String, String>()
+        var latestMarked = false
+        for (rel in currentCnbReleases) {
+            val fid = "cnb:release:${cnbEncode(rel.tagName)}"
+            when {
+                rel.draft -> badgeMap[fid] = AppStrings.get(R.string.rs_badge_draft)
+                rel.prerelease -> badgeMap[fid] = AppStrings.get(R.string.rs_badge_prerelease)
+                !latestMarked -> {
+                    badgeMap[fid] = AppStrings.get(R.string.rs_badge_latest)
+                    latestMarked = true
+                }
+            }
+        }
+        githubBadges = badgeMap
+        val files = currentCnbReleases.map { rel ->
+            ShareFile(
+                fid = "cnb:release:${cnbEncode(rel.tagName)}",
+                fname = rel.tagName,
+                fsize = -1,
+                isdir = true,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = rel.publishedAt ?: "",
+            )
+        }.toMutableList()
+        if (rels != null && rels.size >= 50) {
+            files.add(
+                ShareFile(
+                    fid = "cnb:more_rel:${page + 1}",
+                    fname = AppStrings.get(R.string.rs_load_more),
+                    fsize = -1,
+                    isdir = true,
+                    pdirFid = "",
+                    fidToken = "",
+                )
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private suspend fun loadCnbReleaseAssets(tag: String) {
+        val rel = currentCnbReleases.firstOrNull { it.tagName == tag }
+        if (rel == null) {
+            uiState = ResolveUiState.Error(AppStrings.get(R.string.rs_release_not_found, tag))
+            return
+        }
+        githubBadges = emptyMap()
+        currentCnbAssetList = rel.assets
+        val files = rel.assets.mapIndexed { index, a ->
+            ShareFile(
+                fid = "cnb:asset:$index",
+                fname = a.name,
+                fsize = a.size,
+                isdir = false,
+                pdirFid = "",
+                fidToken = "",
+                modifyTime = a.updatedAt.orEmpty(),
+            )
+        }
+        uiState = ResolveUiState.Detail(session!!, files)
+    }
+
+    private fun cnbUrlForFid(fid: String): String? {
+        val repoPath = currentCnbRepoPath
+        return when {
+            fid == "cnb:zip" && repoPath != null -> CnbApi.archiveZipUrl(repoPath, currentCnbBranch)
+            fid.startsWith("cnb:file:") && repoPath != null ->
+                CnbApi.rawUrl(repoPath, currentCnbBranch, cnbDecode(fid.removePrefix("cnb:file:")))
+            fid.startsWith("cnb:asset:") -> {
+                val idx = fid.removePrefix("cnb:asset:").toIntOrNull() ?: return null
+                currentCnbAssetList.getOrNull(idx)?.downloadUrl
+            }
+            else -> null
+        }
+    }
+
+    private fun batchCnbDownload(files: List<ShareFile>) {
+        viewModelScope.launch {
+            isBatchWorking = true
+            batchProgress = AppStrings.get(R.string.rs_collecting_files)
+            batchCancelRequested = false
+            try {
+                val repoPath = currentCnbRepoPath
+                val branch = currentCnbBranch
+                val tasks = mutableListOf<Triple<String, String, Long>>()
+                for (file in files) {
+                    if (batchCancelRequested) break
+                    when {
+                        file.fid == "cnb:zip" || file.fid.startsWith("cnb:file:") || file.fid.startsWith("cnb:asset:") -> {
+                            cnbUrlForFid(file.fid)?.let { url -> tasks.add(Triple(url, file.fname, file.fsize)) }
+                        }
+                        file.fid == "cnb:code" || file.fid.startsWith("cnb:dir:") -> {
+                            if (repoPath != null) {
+                                val dirPath = if (file.fid == "cnb:code") "" else cnbDecode(file.fid.removePrefix("cnb:dir:"))
+                                collectCnbFiles(repoPath, branch, dirPath, "", tasks, 0)
+                            }
+                        }
+                        file.fid.startsWith("cnb:release:") -> {
+                            val tag = cnbDecode(file.fid.removePrefix("cnb:release:"))
+                            currentCnbReleases.firstOrNull { it.tagName == tag }?.assets?.forEach { a ->
+                                tasks.add(Triple(a.downloadUrl, a.name, a.size))
+                            }
+                        }
+                        else -> {}
+                    }
+                }
+                if (tasks.isEmpty()) {
+                    downloadError = AppStrings.get(R.string.rs_no_downloadable)
+                    exitMultiSelect()
+                    return@launch
+                }
+                var okCount = 0
+                for ((index, t) in tasks.withIndex()) {
+                    if (batchCancelRequested) {
+                        downloadError = AppStrings.get(R.string.rs_download_interrupted)
+                        break
+                    }
+                    batchProgress = "${index + 1}/${tasks.size}"
+                    runCatching {
+                        downloadManager.enqueue(
+                            url = t.first,
+                            fileName = t.second,
+                            size = t.third,
+                            platform = DownloadPlatform.GITHUB,
+                        )
+                        okCount++
+                    }
+                }
+                if (!batchCancelRequested) {
+                    downloadError = if (okCount > 0) AppStrings.get(R.string.rs_added_downloads, okCount) else AppStrings.get(R.string.rs_download_failed)
+                    if (okCount > 0) downloadStarted = true
+                }
+                exitMultiSelect()
+            } finally {
+                isBatchWorking = false
+                batchProgress = null
+                batchCancelRequested = false
+            }
+        }
+    }
+
+    private suspend fun collectCnbFiles(
+        repoPath: String,
+        branch: String,
+        dirPath: String,
+        prefix: String,
+        result: MutableList<Triple<String, String, Long>>,
+        depth: Int,
+    ) {
+        if (depth > 10 || batchCancelRequested) return
+        val entries = cnbApi.listDir(repoPath, branch, dirPath, fetchSizes = false) ?: return
+        for (e in entries) {
+            if (batchCancelRequested) return
+            val relName = if (prefix.isBlank()) e.name else "$prefix/${e.name}"
+            if (e.isDir) {
+                collectCnbFiles(repoPath, branch, e.path, relName, result, depth + 1)
+            } else {
+                result.add(Triple(CnbApi.rawUrl(repoPath, branch, e.path), relName, e.size))
+            }
+        }
+    }
+
     fun backToInput() {
         session = null
         downloadLink = null
@@ -2027,6 +2550,10 @@ class ResolveViewModel(
         githubReadme = null
         githubParentFullName = null
         githubBadges = emptyMap()
+        currentCnbRepoPath = null
+        currentCnbReleases.clear()
+        currentCnbGroupSlug = null
+        currentCnbGroupRepos.clear()
         isGuest = false
         uiState = ResolveUiState.Idle
     }
@@ -2070,6 +2597,13 @@ class ResolveViewModel(
             viewModelScope.launch {
                 uiState = ResolveUiState.Loading
                 loadGitHubDir(currentDirFid)
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CNB) {
+            viewModelScope.launch {
+                uiState = ResolveUiState.Loading
+                loadCnbDir(currentDirFid)
             }
             return
         }
@@ -2137,6 +2671,29 @@ class ResolveViewModel(
                         downloadUrl = url,
                         size = file.fsize
                     )
+                } finally {
+                    isFetchingDownloadLink = false
+                }
+            }
+            return
+        }
+        if (currentPlatform == SharePlatform.CNB) {
+            viewModelScope.launch {
+                downloadLink = null
+                downloadError = null
+                isFetchingDownloadLink = true
+                try {
+                    val url = cnbUrlForFid(file.fid)
+                    if (url == null) {
+                        downloadError = AppStrings.get(R.string.rs_cannot_get_link)
+                    } else {
+                        downloadLink = DownloadLink(
+                            fid = file.fid,
+                            filename = file.fname,
+                            downloadUrl = url,
+                            size = file.fsize,
+                        )
+                    }
                 } finally {
                     isFetchingDownloadLink = false
                 }
@@ -2217,7 +2774,7 @@ class ResolveViewModel(
      * GitHub 的「直链」是按仓库路径构造出来的下载地址，属于仓库浏览流程，不提供在线预览。
      */
     fun openPreview(file: ShareFile) {
-        if (currentPlatform == SharePlatform.GITHUB) return
+        if (currentPlatform == SharePlatform.GITHUB || currentPlatform == SharePlatform.CNB) return
         // 入口可见性已由 PreviewTypes 判断，这里再挡一次：不可预览的类型（压缩包/未知）不进取链流程
         val kind = PreviewTypes.kindOf(file.fname) ?: return
         val title = file.fname.ifBlank { AppStrings.get(R.string.rs_online_preview) }
@@ -2506,6 +3063,17 @@ class ResolveViewModel(
                     platform = DownloadPlatform.GITHUB,
                     // 镜像挂掉时回退原始直连（link.downloadUrl 为未镜像的 GitHub 直链）
                     fallbackUrl = link.downloadUrl
+                )
+                downloadStarted = true
+                return@launch
+            }
+            // CNB 分支：raw / Release 附件直链直接下载，不走 GitHub 镜像加速前缀
+            if (currentPlatform == SharePlatform.CNB) {
+                downloadManager.enqueue(
+                    url = link.downloadUrl,
+                    fileName = link.filename,
+                    size = link.size,
+                    platform = DownloadPlatform.GITHUB,
                 )
                 downloadStarted = true
                 return@launch
