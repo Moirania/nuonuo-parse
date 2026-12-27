@@ -7,7 +7,7 @@
 - 项目：https://github.com/CYQawa/YunX
 - 版权：Copyright (C) 2026 CYQawa
 - 许可：GNU Affero General Public License v3.0（见 `LICENSES/AGPL-3.0.txt`）
-- 使用方式：`engine/` 模块中的解析与下载内核（网盘解析、视频解析、分片下载、Gopeed 内核桥接、数据库与网络层）来自 YunX，并按 AGPL-3.0 第 5 条进行了修改（调整资源与字符串加载方式、解耦宿主 Activity、替换界面层、统一下载目录为 `Download/糯糯`）。修改后的完整源代码即本仓库。
+- 使用方式：`engine/` 模块中的解析与下载内核（网盘解析、视频解析、分片下载、Gopeed 内核桥接、数据库与网络层）来自 YunX，并按 AGPL-3.0 第 5 条进行了修改（调整资源与字符串加载方式、解耦宿主 Activity、替换界面层、统一下载目录为 `Download/糯糯`）。此外，YunX 原项目的登录界面源码（`ui/login/`）、各账号 ViewModel（`ui/viewmodel/*AccountViewModel.kt`）、账号管理弹窗与列表（`ui/screens/`）、`PlatformLogos` 与 `ExpressiveLoading` 组件被原样复制到 `engine/src/main/kotlin/com/yunx/app/` 对应包下直接使用，仅将 Material 加载组件补充了实验 API 注解。登录界面所需 Material3 图标与样式由 `engine/build.gradle.kts` 引入。修改后的完整源代码即本仓库。
 
 ## link-downloader（链接解析下载器）
 

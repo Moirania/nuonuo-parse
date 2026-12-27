@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.yunx.app.data.download.DownloadManagerHolder
@@ -21,6 +22,7 @@ import com.yunx.app.ui.viewmodel.DownloadViewModel
 import com.yunx.app.ui.viewmodel.ResolveViewModel
 import io.github.moirania.nuonuoparse.ui.AppRoot
 import io.github.moirania.nuonuoparse.util.ClipboardLinkDetector
+import io.github.moirania.nuonuoparse.ui.login.toNetdiskLoginKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -44,7 +46,9 @@ class AppSmokeTest {
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun clickText(text: String) {
-        composeRule.onAllNodesWithText(text)[0].performClick()
+        val node = composeRule.onAllNodesWithText(text)[0]
+        runCatching { node.performScrollTo() }
+        node.performClick()
         composeRule.waitForIdle()
     }
 
@@ -178,8 +182,16 @@ class AppSmokeTest {
         clickText("我知道了")
         clickText("设置")
 
-        scrollTo("作者的话")
-        clickText("作者的话")
+        scrollTo("想对用户说的话")
+        clickText("想对用户说的话")
+        assertTrue(
+            composeRule.onAllNodesWithText("易性症", substring = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            composeRule.onAllNodesWithText("12356", substring = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
         assertTrue(
             composeRule.onAllNodesWithText("3633190269", substring = true)
                 .fetchSemanticsNodes().isNotEmpty(),
@@ -205,6 +217,18 @@ class AppSmokeTest {
             composeRule.onAllNodesWithText("完全自愿", substring = true)
                 .fetchSemanticsNodes().isNotEmpty(),
         )
+        // 赞赏码点击放大 -> 全屏查看器出现保存到相册按钮
+        clickText("放大查看图片（可缩放、保存到相册）")
+        assertTrue(
+            composeRule.onAllNodesWithText("保存到相册", substring = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        // 点击最上层全屏查看器的关闭按钮，底层赞赏弹窗应保持打开
+        val closeNodes = composeRule.onAllNodesWithText("关闭")
+        val lastIdx = closeNodes.fetchSemanticsNodes().lastIndex
+        closeNodes[lastIdx].performClick()
+        composeRule.waitForIdle()
+        assertTrue(exists("请作者喝杯奶茶"))
         clickText("关闭")
     }
 
@@ -218,12 +242,14 @@ class AppSmokeTest {
         scrollTo("夸克网盘")
         clickText("夸克网盘")
         assertNotNull(composeRule.onAllNodesWithText("夸克网盘登录").fetchSemanticsNodes().firstOrNull())
-        assertNotNull(composeRule.onAllNodesWithText("保存登录").fetchSemanticsNodes().firstOrNull())
+        // YunX 原版夸克登录页：首次进入弹登录教程，顶栏有「保存」按钮
+        if (exists("登录教程")) clickText("知道了")
+        assertTrue(exists("保存"))
 
         composeRule.onAllNodes(hasContentDescription("返回"))[0].performClick()
         composeRule.waitForIdle()
         assertTrue(exists("夸克网盘"))
-        assertFalse(exists("保存登录"))
+        assertFalse(exists("登录教程"))
     }
 
     @Test
@@ -244,5 +270,21 @@ class AppSmokeTest {
 
         assertEquals(null, ClipboardLinkDetector.extract("这段话里没有链接"))
         assertEquals(null, ClipboardLinkDetector.extract("   "))
+    }
+    @Test
+    fun fileOpenerAndLoginMappingHelpersWork() {
+        assertEquals("application/vnd.android.package-archive", io.github.moirania.nuonuoparse.util.DownloadFileOpener.mimeOf("a.apk"))
+        assertEquals("video/mp4", io.github.moirania.nuonuoparse.util.DownloadFileOpener.mimeOf("demo.MP4"))
+        assertTrue(io.github.moirania.nuonuoparse.util.DownloadFileOpener.isImage("photo.png"))
+        assertFalse(io.github.moirania.nuonuoparse.util.DownloadFileOpener.isImage("demo.zip"))
+        assertEquals(
+            "/storage/emulated/0/Download/糯糯/a.mp4",
+            io.github.moirania.nuonuoparse.util.DownloadFileOpener.primaryPath(
+                "/storage/emulated/0/Download/糯糯/a.mp4\n/storage/emulated/0/Download/糯糯/a.part",
+            ),
+        )
+        assertEquals("quark", com.yunx.app.data.network.SharePlatform.QUARK.toNetdiskLoginKey())
+        assertEquals("pan123", com.yunx.app.data.network.SharePlatform.PAN123.toNetdiskLoginKey())
+        assertEquals(null, com.yunx.app.data.network.SharePlatform.GITHUB.toNetdiskLoginKey())
     }
 }

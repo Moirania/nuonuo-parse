@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,7 +48,10 @@ import com.yunx.app.ui.viewmodel.DownloadViewModel
 import io.github.moirania.nuonuoparse.ui.components.formatDuration
 import io.github.moirania.nuonuoparse.ui.components.formatSize
 import io.github.moirania.nuonuoparse.ui.components.formatSpeed
+import io.github.moirania.nuonuoparse.ui.components.InAppImageDialog
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
+import io.github.moirania.nuonuoparse.util.DownloadFileOpener
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -218,11 +229,38 @@ private fun TaskCard(
     onRedownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isCompleted = task.status == DownloadTaskEntity.STATUS_COMPLETED
+    var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    fun openDirectly() {
+        if (!isCompleted) return
+        if (DownloadFileOpener.isImage(task.fileName)) {
+            scope.launch {
+                val bmp = DownloadFileOpener.decodeImageBitmap(context, task)
+                if (bmp != null) {
+                    previewBitmap = bmp.asImageBitmap()
+                } else {
+                    DownloadFileOpener.openWithExternalApp(context, task)?.let { msg ->
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        } else {
+            DownloadFileOpener.openWithExternalApp(context, task)?.let { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .padding(bottom = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (isCompleted) Modifier.clickable { openDirectly() } else Modifier)
             .animateContentSize(),
         insideMargin = PaddingValues(14.dp),
     ) {
@@ -241,7 +279,7 @@ private fun TaskCard(
                     style = MiuixTheme.textStyles.footnote1,
                     color = when (task.status) {
                         DownloadTaskEntity.STATUS_FAILED -> MiuixTheme.colorScheme.error
-                        DownloadTaskEntity.STATUS_COMPLETED -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        DownloadTaskEntity.STATUS_COMPLETED -> MiuixTheme.colorScheme.primary
                         else -> MiuixTheme.colorScheme.onSurfaceSecondary
                     },
                     maxLines = 3,
@@ -318,7 +356,49 @@ private fun TaskCard(
                 )
             }
         }
+
+        if (isCompleted) {
+            Spacer(Modifier.height(10.dp))
+            HighlightedFolderHint()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(
+                    text = if (DownloadFileOpener.isImage(task.fileName)) "软件内看图片" else "打开文件",
+                    onClick = { openDirectly() },
+                    modifier = Modifier.weight(1.2f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                TextButton(
+                    text = "所在目录",
+                    onClick = {
+                        DownloadFileOpener.openContainingFolder(context, task)?.let { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        }
     }
+
+    InAppImageDialog(
+        bitmap = previewBitmap,
+        title = task.fileName,
+        onClose = { previewBitmap = null },
+    )
+}
+
+@Composable
+private fun HighlightedFolderHint() {
+    Text(
+        text = "点卡片可直接打开 · 保存在 Download/糯糯/",
+        style = MiuixTheme.textStyles.footnote2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(bottom = 2.dp),
+    )
 }
 
 private fun statusLine(task: DownloadTaskEntity, stats: DownloadStats?): String = when (task.status) {

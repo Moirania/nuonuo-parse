@@ -57,8 +57,8 @@ import io.github.moirania.nuonuoparse.AppPrefs
 import io.github.moirania.nuonuoparse.AppTab
 import io.github.moirania.nuonuoparse.ui.dialogs.AntiResaleDialog
 import io.github.moirania.nuonuoparse.ui.downloads.DownloadsScreen
-import io.github.moirania.nuonuoparse.ui.login.LoginPlatform
-import io.github.moirania.nuonuoparse.ui.login.LoginScreen
+import io.github.moirania.nuonuoparse.ui.login.LoginTarget
+import io.github.moirania.nuonuoparse.ui.login.YunxLoginHost
 import io.github.moirania.nuonuoparse.ui.parse.ParseScreen
 import io.github.moirania.nuonuoparse.ui.parse.YtDlpController
 import io.github.moirania.nuonuoparse.ui.settings.SettingsScreen
@@ -131,7 +131,7 @@ fun AppRoot() {
         var pendingSharedText by remember { mutableStateOf<String?>(null) }
         var showAntiResale by remember { mutableStateOf(!prefs.antiResaleAccepted) }
         var clipboardLink by remember { mutableStateOf<ClipboardLink?>(null) }
-        var loginPlatform by remember { mutableStateOf<LoginPlatform?>(null) }
+        var loginTarget by remember { mutableStateOf<LoginTarget?>(null) }
         var loginRevision by remember { mutableIntStateOf(0) }
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -212,12 +212,11 @@ fun AppRoot() {
         val downloadIcon = remember { MiuixIcons.Symbol.Download.toImageVector() }
         val settingsIcon = remember { MiuixIcons.Symbol.Settings.toImageVector() }
 
-        if (loginPlatform != null) {
-            LoginScreen(
-                platform = loginPlatform!!,
-                onBack = { loginPlatform = null },
-                onSaved = {
-                    loginPlatform = null
+        loginTarget?.let { target ->
+            YunxLoginHost(
+                target = target,
+                onClose = {
+                    loginTarget = null
                     loginRevision++
                 },
             )
@@ -288,6 +287,9 @@ fun AppRoot() {
                             onDeleteHistory = { entry -> scope.launch(Dispatchers.IO) { historyDao.delete(entry.id) } },
                             onClearHistory = { scope.launch(Dispatchers.IO) { historyDao.clear() } },
                             onOpenDownloads = { tab = AppTab.DOWNLOADS },
+                            onOpenLogin = { target ->
+                                if (target != null) loginTarget = target else tab = AppTab.SETTINGS
+                            },
                         )
 
                         AppTab.DOWNLOADS -> DownloadsScreen(viewModel = downloadViewModel)
@@ -321,7 +323,7 @@ fun AppRoot() {
                                 prefs.customFontName = name
                             },
                             onShowAntiResale = { showAntiResale = true },
-                            onOpenLogin = { platform -> loginPlatform = platform },
+                            onOpenLogin = { target -> loginTarget = target },
                             loginRevision = loginRevision,
                         )
                     }

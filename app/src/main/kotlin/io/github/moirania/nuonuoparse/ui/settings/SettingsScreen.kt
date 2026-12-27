@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,8 +68,12 @@ import io.github.moirania.nuonuoparse.ui.dialogs.DonationDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.HelpDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.LicensesDialog
 import io.github.moirania.nuonuoparse.ui.dialogs.QqGroupDialog
-import io.github.moirania.nuonuoparse.ui.login.AccountLoginManager
-import io.github.moirania.nuonuoparse.ui.login.LoginPlatform
+import io.github.moirania.nuonuoparse.ui.login.LoginTarget
+import io.github.moirania.nuonuoparse.ui.login.NetdiskLoginItems
+import io.github.moirania.nuonuoparse.ui.login.rememberMultiAccountViewModel
+import io.github.moirania.nuonuoparse.ui.login.rememberVideoAccountViewModel
+import com.yunx.app.data.network.video.VideoPlatform
+import com.yunx.app.ui.items.logoRes
 import io.github.moirania.nuonuoparse.ui.theme.PRESET_CUSTOM
 import io.github.moirania.nuonuoparse.ui.theme.ThemePresets
 import io.github.moirania.nuonuoparse.ui.theme.ThemeStyleOptions
@@ -118,7 +123,7 @@ fun SettingsScreen(
     onAppearanceChange: (preset: String, color: Int, style: String, imagePath: String?) -> Unit,
     onFontChange: (path: String?, name: String?) -> Unit,
     onShowAntiResale: () -> Unit,
-    onOpenLogin: (LoginPlatform) -> Unit,
+    onOpenLogin: (LoginTarget) -> Unit,
     loginRevision: Int,
 ) {
     val context = LocalContext.current
@@ -141,14 +146,12 @@ fun SettingsScreen(
     val retryCount = remember(revision) { settings.downloadRetryCount }
     val speedLimit = remember(revision) { settings.downloadSpeedLimit }
 
-    var loginStatus by remember { mutableStateOf<Map<LoginPlatform, String?>?>(null) }
-    LaunchedEffect(loginRevision) {
-        loginStatus = withContext(Dispatchers.IO) {
-            LoginPlatform.entries.associateWith { platform ->
-                runCatching { AccountLoginManager.nickname(platform) }.getOrNull()
-            }
-        }
+    val multiAccountVm = rememberMultiAccountViewModel()
+    val videoAccountVm = rememberVideoAccountViewModel()
+    val netdiskAccountLists = NetdiskLoginItems.map { item ->
+        multiAccountVm.accountsOf(item.key).collectAsState(initial = emptyList()).value
     }
+    val videoLoginState by videoAccountVm.loginState.collectAsState()
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
@@ -222,7 +225,7 @@ fun SettingsScreen(
             }
 
             // ---------- 账号与登录 ----------
-            item { SmallTitle(text = "账号与登录") }
+            item { SmallTitle(text = "网盘账号（登录逻辑与 YunX 一致）") }
             item {
                 Card(
                     modifier = Modifier
@@ -230,28 +233,69 @@ fun SettingsScreen(
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp),
                 ) {
-                    LoginPlatform.entries.forEach { platform ->
-                        val status = loginStatus
-                        val nickname = status?.get(platform)
-                        val summary = when {
-                            status == null -> "正在检查登录状态…"
-                            nickname == null -> "未登录 · 点一下登录账号"
-                            nickname.isBlank() -> "已登录 · 点一下重新登录"
-                            else -> "已登录 · $nickname"
+                    NetdiskLoginItems.forEachIndexed { index, item ->
+                        val accounts = netdiskAccountLists.getOrNull(index).orEmpty()
+                        val primary = accounts.firstOrNull { it.isPrimary } ?: accounts.firstOrNull()
+                        val summary = if (accounts.isEmpty()) {
+                            "未登录 · 点一下使用官方登录页登录"
+                        } else {
+                            val name = primary?.remark?.ifBlank { primary.nickname }?.ifBlank { "已登录账号" } ?: "已登录账号"
+                            if (accounts.size > 1) "已登录 · $name（共 ${accounts.size} 个账号）· 点一下管理"
+                            else "已登录 · $name · 点一下管理"
                         }
                         ArrowPreference(
-                            title = platform.label,
+                            title = item.label,
                             summary = summary,
                             startAction = {
                                 Image(
-                                    painter = painterResource(platform.logoRes),
-                                    contentDescription = platform.label,
+                                    painter = painterResource(item.logoRes),
+                                    contentDescription = item.label,
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(RoundedCornerShape(8.dp)),
                                 )
                             },
-                            onClick = { onOpenLogin(platform) },
+                            onClick = {
+                                onOpenLogin(LoginTarget.Netdisk(item.key, openManageFirst = accounts.isNotEmpty()))
+                            },
+                        )
+                    }
+                }
+            }
+
+            item { SmallTitle(text = "视频平台账号（B站 / 抖音等，登录后画质更好）") }
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    VideoPlatform.entries.forEach { platform ->
+                        val acc = videoLoginState[platform]
+                        val summary = when {
+                            acc != null -> {
+                                val name = acc.remark.ifBlank { acc.nickname }.ifBlank { "已登录账号" }
+                                "已登录 · $name · 点一下管理"
+                            }
+                            platform.loginUrl.isBlank() -> "该平台可直接匿名解析 · 也可手动填 Cookie"
+                            else -> "未登录 · 点一下登录，高清画质解析更稳定"
+                        }
+                        ArrowPreference(
+                            title = platform.displayName,
+                            summary = summary,
+                            startAction = {
+                                Image(
+                                    painter = painterResource(platform.logoRes()),
+                                    contentDescription = platform.displayName,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                )
+                            },
+                            onClick = {
+                                onOpenLogin(LoginTarget.Video(platform, openManageFirst = acc != null))
+                            },
                         )
                     }
                 }
@@ -387,8 +431,8 @@ fun SettingsScreen(
                         onClick = { showHelp = true },
                     )
                     ArrowPreference(
-                        title = "作者的话",
-                        summary = "一个 16 岁休学高中生想对你说的话",
+                        title = "想对用户说的话",
+                        summary = "刘雨欣：我的故事、病是什么、还有想对你说的真心话",
                         startAction = { SettingIcon(MiuixIcons.Symbol.ContactsBook) },
                         onClick = { showAuthorWords = true },
                     )

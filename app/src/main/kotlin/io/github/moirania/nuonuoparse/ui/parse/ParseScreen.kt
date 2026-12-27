@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,9 @@ import io.github.moirania.nuonuoparse.ui.components.formatSize
 import io.github.moirania.nuonuoparse.ui.components.historyLogo
 import io.github.moirania.nuonuoparse.ui.components.historyPlatformLabel
 import io.github.moirania.nuonuoparse.ui.components.rememberSymbolIcon
+import io.github.moirania.nuonuoparse.ui.login.LoginTarget
+import io.github.moirania.nuonuoparse.ui.login.netdiskLoginLabel
+import io.github.moirania.nuonuoparse.ui.login.toNetdiskLoginKey
 import io.github.moirania.nuonuoparse.ui.components.sharePlatformLogo
 import io.github.moirania.nuonuoparse.ui.components.videoPlatformLogo
 import io.github.moirania.nuonuoparse.util.ClipboardLink
@@ -95,6 +99,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -125,6 +130,7 @@ fun ParseScreen(
     onDeleteHistory: (HistoryEntity) -> Unit,
     onClearHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenLogin: (LoginTarget?) -> Unit = {},
 ) {
     val state = viewModel.uiState
     val genericState = ytDlpController.state
@@ -300,11 +306,15 @@ fun ParseScreen(
                             null
                         },
                         onBack = { viewModel.backToInput() },
+                        onOpenLogin = {
+                            onOpenLogin(guessLoginTarget(inputText, current.message))
+                        },
                     )
 
                     is ResolveUiState.Detail -> DetailContent(
                         viewModel = viewModel,
                         state = current,
+                        onOpenLogin = { target -> onOpenLogin(target) },
                     )
 
                     is ResolveUiState.Video -> VideoContent(
@@ -760,6 +770,7 @@ private fun ErrorContent(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onTryGeneric: (() -> Unit)? = null,
+    onOpenLogin: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -812,6 +823,37 @@ private fun ErrorContent(
                         Text("重试", style = MiuixTheme.textStyles.button)
                     }
                 }
+                if (onOpenLogin != null && isLoginRelatedError(message)) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenLogin() },
+                        insideMargin = PaddingValues(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "这条提示和登录状态有关，点这里去登录账号",
+                                    style = MiuixTheme.textStyles.title4,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "登录成功并保存后返回这里，再点上面的「重试」就可以了。账号 Cookie 只保存在你的手机里。",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                            Icon(
+                                imageVector = rememberSymbolIcon(MiuixIcons.Symbol.ChevronForward),
+                                contentDescription = "去登录",
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
                 if (onTryGeneric != null) {
                     Spacer(Modifier.height(6.dp))
                     TextButton(
@@ -834,6 +876,7 @@ private fun ErrorContent(
 private fun DetailContent(
     viewModel: ResolveViewModel,
     state: ResolveUiState.Detail,
+    onOpenLogin: (LoginTarget) -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val platform = viewModel.sharePlatform
@@ -903,15 +946,26 @@ private fun DetailContent(
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = if (viewModel.isGuest) {
-                                    "未登录 · 可直接查看列表，部分文件支持游客直链下载"
-                                } else {
-                                    "已登录 · 支持取直链下载"
-                                },
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
+                            if (viewModel.isGuest) {
+                                Text(
+                                    text = "未登录 · 点这里去登录（登录后取链更稳、画质更高）",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val key = platform.toNetdiskLoginKey()
+                                            if (key != null) onOpenLogin(LoginTarget.Netdisk(key, false))
+                                        }
+                                        .padding(vertical = 4.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = "已登录 · 支持取直链下载",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
                         }
                     }
                 }
@@ -1917,4 +1971,58 @@ private fun sanitizeFileName(name: String): String {
         .trim('.')
         .take(80)
     return cleaned.ifBlank { "nuonuo_${System.currentTimeMillis()}" }
+}
+
+
+private fun isLoginRelatedError(message: String): Boolean {
+    val lower = message.lowercase()
+    return listOf(
+        "未登录", "请先登录", "需要登录", "登录后", "登录已", "登录失效", "重新登录",
+        "cookie 失效", "cookie 过期", "cookie失效", "登录过期", "凭据", "凭证失效", "unauthorized",
+    ).any { it in lower || it in message }
+}
+
+private fun guessLoginTarget(text: String, message: String): LoginTarget? {
+    val share = runCatching { ShareLinkParser.parse(text) }.getOrNull()
+    if (share != null) {
+        val key = share.platform.toNetdiskLoginKey()
+        if (key != null) return LoginTarget.Netdisk(key, false)
+    }
+    val video = runCatching { VideoLinkParser.parse(text) }.getOrNull()
+    if (video != null) return LoginTarget.Video(video.platform, false)
+
+    val source = (text + " " + message).lowercase()
+    val hostMap = listOf(
+        "quark.cn" to "quark",
+        "uc.cn" to "uc",
+        "xunlei.com" to "xunlei",
+        "baidu.com" to "baidu",
+        "123pan.com" to "pan123",
+        "123865.com" to "pan123",
+        "115.com" to "pan115",
+        "139.com" to "c139",
+        "caiyun.feixin" to "c139",
+        "guangya" to "guangya",
+        "ilanzou.com" to "ilanzou",
+        "lanzou" to "lanzou",
+        "bilibili.com" to "bilibili",
+        "b23.tv" to "bilibili",
+        "douyin.com" to "douyin",
+        "tiktok.com" to "douyin",
+        "xiaohongshu.com" to "xhs",
+        "xhslink.com" to "xhs",
+        "kuaishou.com" to "kuaishou",
+        "weibo.com" to "weibo",
+        "pixiv.net" to "pixiv",
+    )
+    for ((domain, key) in hostMap) {
+        if (domain in source) {
+            if (key in listOf("quark", "uc", "xunlei", "baidu", "pan123", "pan115", "c139", "guangya", "ilanzou", "lanzou")) {
+                return LoginTarget.Netdisk(key, false)
+            }
+            val vp = VideoPlatform.entries.firstOrNull { it.name.lowercase() == key }
+            if (vp != null) return LoginTarget.Video(vp, false)
+        }
+    }
+    return null
 }
