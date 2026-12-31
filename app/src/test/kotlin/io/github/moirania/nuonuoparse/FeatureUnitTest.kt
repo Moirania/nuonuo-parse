@@ -316,4 +316,28 @@ class FeatureUnitTest {
         assertTrue(ClipboardLinkDetector.extract("https://gitee.com/a/b")!!.platformLabel == "Gitee")
         assertEquals("城通网盘", ClipboardLinkDetector.extract("https://url05.ctfile.com/f/1-2-abc?p=1")!!.platformLabel)
     }
+
+    @Test
+    fun downloadThreadsSettingAppliesToAllPlatforms() {
+        val settings = com.yunx.app.data.prefs.SettingsRepository(ApplicationProvider.getApplicationContext())
+        val original = settings.downloadThreads
+        try {
+            settings.downloadThreads = 128
+            // 设置页只有一个全局线程档位：网盘、GitHub/CNB/Gitee、视频与通用链接都要跟着生效
+            listOf(
+                com.yunx.app.data.download.DownloadPlatform.GENERIC,
+                com.yunx.app.data.download.DownloadPlatform.QUARK,
+                com.yunx.app.data.download.DownloadPlatform.BAIDU,
+                com.yunx.app.data.download.DownloadPlatform.GITHUB,
+                com.yunx.app.data.download.DownloadPlatform.VIDEO,
+            ).forEach { assertEquals(128, settings.downloadThreadsFor(it)) }
+            // 迅雷固定 8，不随全局档位变化
+            assertEquals(8, settings.downloadThreadsFor(com.yunx.app.data.download.DownloadPlatform.XUNLEI))
+            settings.downloadThreads = 64
+            assertEquals(64, settings.downloadThreadsFor(com.yunx.app.data.download.DownloadPlatform.GITHUB))
+            assertEquals(64, settings.downloadThreadsFor(com.yunx.app.data.download.DownloadPlatform.QUARK))
+        } finally {
+            settings.downloadThreads = original
+        }
+    }
 }

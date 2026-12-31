@@ -386,6 +386,29 @@ class AppSmokeTest {
     }
 
     @Test
+    fun threadDialogOffers64And128AndPersistsSelection() {
+        val settings = SettingsRepository(ApplicationProvider.getApplicationContext())
+        val original = settings.downloadThreads
+        try {
+            composeRule.setContent { AppRoot() }
+            composeRule.waitForIdle()
+            clickText("我知道了")
+            clickText("设置")
+
+            scrollTo("单个任务下载线程数")
+            clickText("单个任务下载线程数")
+            assertNotNull(composeRule.onAllNodesWithText("64 线程").fetchSemanticsNodes().firstOrNull())
+            assertNotNull(composeRule.onAllNodesWithText("128 线程").fetchSemanticsNodes().firstOrNull())
+
+            clickText("128 线程")
+            assertEquals(128, settings.downloadThreads)
+            assertEquals(128, settings.downloadThreadsFor(com.yunx.app.data.download.DownloadPlatform.GITHUB))
+        } finally {
+            settings.downloadThreads = original
+        }
+    }
+
+    @Test
     fun platformOrderPutsGithubFirstAndQuarkLast() {
         val entries = com.yunx.app.data.network.SharePlatform.entries
         assertEquals(com.yunx.app.data.network.SharePlatform.GITHUB, entries.first())

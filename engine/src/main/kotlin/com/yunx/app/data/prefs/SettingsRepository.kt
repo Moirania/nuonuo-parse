@@ -29,27 +29,29 @@ class SettingsRepository(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences("yunx_settings", Context.MODE_PRIVATE)
 
-    /** 下载线程数（通用/手动添加，分片并发数），默认 32，上限 512（真实并发另见 [MAX_DOWNLOAD_THREADS] 的说明） */
+    /** 下载线程数（全局设置，所有平台共用），默认 32，上限 512（真实并发另见 [MAX_DOWNLOAD_THREADS] 的说明） */
     var downloadThreads: Int
         get() = downloadThreadsFor(DownloadPlatform.GENERIC)
         set(value) = setDownloadThreads(DownloadPlatform.GENERIC, value)
 
-    /** 获取指定平台的下载线程数；迅雷固定 8，其余默认 32、上限 512 */
+    /**
+     * 获取指定平台的下载线程数。
+     *
+     * 设置页只有一个「单个任务下载线程数」档位，因此除迅雷（CDN 对并发 Range 有阈值，固定 8）外，
+     * 所有平台（网盘、GitHub/CNB/Gitee、视频、通用链接）统一使用这一个全局值；
+     * 城通直链的 `limit=2` 由 [DownloadManagerHolder] 在取到线程数后再收敛到 2。
+     */
     fun downloadThreadsFor(platform: String): Int {
         if (platform == DownloadPlatform.XUNLEI) return XUNLEI_DOWNLOAD_THREADS
-        return prefs.getInt(prefsKey(platform), DEFAULT_DOWNLOAD_THREADS)
+        return prefs.getInt(PREF_KEY_DOWNLOAD_THREADS, DEFAULT_DOWNLOAD_THREADS)
             .coerceIn(1, MAX_DOWNLOAD_THREADS)
     }
 
-    /** 设置指定平台的下载线程数；迅雷不可修改（上限见 [MAX_DOWNLOAD_THREADS]） */
+    /** 设置下载线程数（全局生效）；迅雷不可修改（上限见 [MAX_DOWNLOAD_THREADS]） */
     fun setDownloadThreads(platform: String, value: Int) {
         if (platform == DownloadPlatform.XUNLEI) return
-        prefs.edit().putInt(prefsKey(platform), value.coerceIn(1, MAX_DOWNLOAD_THREADS)).apply()
+        prefs.edit().putInt(PREF_KEY_DOWNLOAD_THREADS, value.coerceIn(1, MAX_DOWNLOAD_THREADS)).apply()
     }
-
-    private fun prefsKey(platform: String): String =
-        if (platform.isBlank() || platform == DownloadPlatform.GENERIC) "download_threads"
-        else "download_threads_$platform"
 
     /** 自定义下载保存目录（SAF tree Uri，content://...）；null/空 = 系统默认 Download 目录 */
     var downloadDirUri: String?
@@ -443,6 +445,9 @@ class SettingsRepository(context: Context) {
 
     companion object {
         const val DEFAULT_DOWNLOAD_THREADS = 32
+
+        /** 全局下载线程数的 SharedPreferences 键 */
+        private const val PREF_KEY_DOWNLOAD_THREADS = "download_threads"
 
         /** 下载引擎标识（[downloadEngine] 的取值）：内置 Kotlin 分片下载器 */
         const val ENGINE_BUILTIN = "builtin"
