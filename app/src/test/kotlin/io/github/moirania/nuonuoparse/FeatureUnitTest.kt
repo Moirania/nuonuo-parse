@@ -318,6 +318,58 @@ class FeatureUnitTest {
     }
 
     @Test
+    fun slideshowSpecComputesAlignedCanvasDurationAndNames() {
+        assertEquals(1072 to 1920, com.yunx.app.data.download.SlideshowSpec.targetSize(1080, 1920))
+        assertEquals(1072 to 1440, com.yunx.app.data.download.SlideshowSpec.targetSize(1080, 1440))
+        assertEquals(1920 to 1072, com.yunx.app.data.download.SlideshowSpec.targetSize(1920, 1080))
+        assertEquals(1072 to 1920, com.yunx.app.data.download.SlideshowSpec.targetSize(720, 1280))
+        // 小图会放大到长边 720 以上，且始终 16 对齐
+        val tiny = com.yunx.app.data.download.SlideshowSpec.targetSize(100, 100)
+        assertEquals(0, tiny.first % 16)
+        assertEquals(0, tiny.second % 16)
+        assertTrue(tiny.first >= 720)
+
+        assertEquals(300, com.yunx.app.data.download.SlideshowSpec.totalFrames(4))
+        assertEquals(10_000_000L, com.yunx.app.data.download.SlideshowSpec.durationUs(4))
+        assertEquals(1_764_000L, com.yunx.app.data.download.SlideshowSpec.audioTargetBytes(10_000_000L, 44100, 2))
+        assertTrue(com.yunx.app.data.download.SlideshowSpec.videoBitrate(1072, 1920) in 1_500_000..10_000_000)
+        assertEquals("测试_轮播.mp4", com.yunx.app.data.download.SlideshowSpec.outputFileName("测试 #话题"))
+        assertEquals("图文_轮播.mp4", com.yunx.app.data.download.SlideshowSpec.outputFileName("   "))
+    }
+
+    @Test
+    fun slideshowBgmSettingDefaultsOnAndPersists() {
+        val settings = com.yunx.app.data.prefs.SettingsRepository(ApplicationProvider.getApplicationContext())
+        val original = settings.slideshowBgmEnabled
+        try {
+            settings.slideshowBgmEnabled = false
+            assertFalse(settings.slideshowBgmEnabled)
+            settings.slideshowBgmEnabled = true
+            assertTrue(settings.slideshowBgmEnabled)
+        } finally {
+            settings.slideshowBgmEnabled = original
+        }
+    }
+
+    @Test
+    fun threadSupportExplainsLimitsPerPlatform() {
+        val support = com.yunx.app.data.download.DownloadThreadSupport
+        assertEquals(8, support.effectiveThreads(com.yunx.app.data.download.DownloadPlatform.XUNLEI, 128))
+        assertEquals(2, support.effectiveThreads(com.yunx.app.data.download.DownloadPlatform.CTFILE, 128))
+        assertEquals(128, support.effectiveThreads(com.yunx.app.data.download.DownloadPlatform.QUARK, 128))
+        assertEquals(64, support.effectiveThreads(com.yunx.app.data.download.DownloadPlatform.GITHUB, 64))
+        assertEquals(128, support.effectiveThreads(com.yunx.app.data.download.DownloadPlatform.VIDEO, 128))
+        assertFalse(support.usesThreadSetting(com.yunx.app.data.download.DownloadPlatform.XUNLEI))
+        assertFalse(support.usesThreadSetting(com.yunx.app.data.download.DownloadPlatform.CTFILE))
+        assertFalse(support.usesThreadSetting(com.yunx.app.data.download.DownloadPlatform.MAGNET))
+        assertTrue(support.usesThreadSetting(com.yunx.app.data.download.DownloadPlatform.QUARK))
+        assertTrue(support.usesThreadSetting(com.yunx.app.data.download.DownloadPlatform.GITHUB))
+        listOf("夸克", "迅雷网盘：固定 8 线程", "城通网盘", "磁力链接", "百度 P2P", "HLS", "yt-dlp").forEach {
+            assertTrue("缺少线程说明：$it", support.DETAIL.contains(it))
+        }
+    }
+
+    @Test
     fun downloadThreadsSettingAppliesToAllPlatforms() {
         val settings = com.yunx.app.data.prefs.SettingsRepository(ApplicationProvider.getApplicationContext())
         val original = settings.downloadThreads

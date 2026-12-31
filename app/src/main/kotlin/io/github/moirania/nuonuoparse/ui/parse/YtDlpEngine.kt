@@ -66,6 +66,12 @@ data class YtDlpInfo(
     val webpageUrl: String,
     val formats: List<YtDlpFormat>,
     val entries: List<YtDlpEntry>,
+    /** 图文/图片帖的图片直链（TikTok 图片帖等；普通视频为空） */
+    val images: List<String> = emptyList(),
+    val imageHeaders: Map<String, String> = emptyMap(),
+    /** 作品原声 / 背景音乐直链（TikTok 图片帖用于合成轮播视频） */
+    val musicUrl: String = "",
+    val musicHeaders: Map<String, String> = emptyMap(),
 )
 
 /** 通用解析（yt-dlp）引擎：通过 Chaquopy 调用应用内置的 Python 与 yt-dlp。 */
@@ -149,17 +155,7 @@ object YtDlpEngine {
         val formatArray = json.optJSONArray("formats") ?: JSONArray()
         for (i in 0 until formatArray.length()) {
             val item = formatArray.optJSONObject(i) ?: continue
-            val headersObj = item.optJSONObject("httpHeaders")
-            val headers = buildMap {
-                if (headersObj != null) {
-                    val keys = headersObj.keys()
-                    while (keys.hasNext()) {
-                        val key = keys.next()
-                        val value = headersObj.optString(key)
-                        if (value.isNotEmpty()) put(key, value)
-                    }
-                }
-            }
+            val headers = parseHeaders(item.optJSONObject("httpHeaders"))
             formats += YtDlpFormat(
                 url = item.optString("url"),
                 ext = item.optString("ext"),
@@ -209,6 +205,12 @@ object YtDlpEngine {
             val t = tagArray.optString(i)
             if (t.isNotBlank()) tags += t
         }
+        val images = mutableListOf<String>()
+        val imageArray = json.optJSONArray("images") ?: JSONArray()
+        for (i in 0 until imageArray.length()) {
+            val url = imageArray.optString(i)
+            if (url.isNotBlank()) images += url
+        }
         return YtDlpInfo(
             kind = json.optString("kind"),
             title = json.optString("title"),
@@ -222,7 +224,23 @@ object YtDlpEngine {
             webpageUrl = json.optString("webpageUrl"),
             formats = formats,
             entries = entries,
+            images = images,
+            imageHeaders = parseHeaders(json.optJSONObject("imageHeaders")),
+            musicUrl = json.optString("musicUrl"),
+            musicHeaders = parseHeaders(json.optJSONObject("musicHeaders")),
         )
+    }
+
+    private fun parseHeaders(obj: JSONObject?): Map<String, String> {
+        if (obj == null) return emptyMap()
+        return buildMap {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optString(key)
+                if (value.isNotEmpty()) put(key, value)
+            }
+        }
     }
 }
 

@@ -49,9 +49,8 @@ object DownloadManagerHolder {
             dao = db.downloadTaskDao(),
             downloader = ChunkDownloader({ HttpClients.downloadClient() }),
             threadProvider = { platform ->
-                val t = settings.downloadThreadsFor(platform)
-                // 城通直链签名 URL 带 limit=2 并发连接限制，超线程会被 CDN 拒绝
-                if (platform == DownloadPlatform.CTFILE) t.coerceIn(1, 2) else t
+                // 统一口径见 DownloadThreadSupport：迅雷固定 8，城通因 limit=2 最多 2，其余按设置页档位
+                DownloadThreadSupport.effectiveThreads(platform, settings.downloadThreadsFor(platform))
             },
             saveDirProvider = { settings.downloadDirUri },
             concurrencyProvider = { settings.maxConcurrentDownloads },

@@ -401,7 +401,7 @@ fun HelpDialog(
             )
             SectionTitle("2. 支持哪些链接？不同链接走哪个引擎？")
             HighlightedText(
-                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub、CNB（cnb.cool）、Gitee（gitee.com）公开仓库的目录 / Release 附件 / 文件直链与 README 渲染，还有城通网盘（ctfile.com）分享链接解析。这些优先走 YunX 解析内核或官方公开接口，下载均不套 GitHub 镜像。\n\nGitee 说明：支持仓库根 / tree 目录逐层浏览（目录 JSON 走网页公开接口，绕开匿名 api/v5 403 限流）、单文件 raw 与 Release 附件下载（最新版 / 预发布徽章与分页）、README Markdown 渲染；在设置页配置 Gitee 私人令牌后会优先走官方 api/v5。Gitee 官方源码 zip 打包页有图形验证码，所以列表里不提供源码 zip 一键下载。\n\n城通网盘说明：支持 f / file / d / dir / l / list / s / share 分享链接，提取码可放在 ?p= 参数、?passcode= 参数或随文案的「访问密码：xxxx」一起粘贴。带密码分享触发官方安全校验时，手机会在本地自动计算官方 ALTCHA（PBKDF2）工作量证明，不经第三方服务器；支持文件夹逐层浏览、多选与整文件夹递归批量下载。城通直链有有效期，且免费通道速度由城通官方策略限制（部分链接官方限速约 30KB/s），签名链接限制同时连接数不超过 2，糯糯已自动把城通下载线程收敛到 2 以内。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些走 YunX 引擎。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram（首页支持平台区展示对应官方品牌图标）以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp。\n\n明确不支持：Telegram、磁力链接与 BT 种子下载仍不支持。粘贴 magnet: 种子链接或 t.me 链接时，软件会直接给出「暂不支持」的中文提示，不会硬塞进 yt-dlp 报一堆看不懂的错误。",
+                text = "网盘与代码托管：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云，以及 GitHub、CNB（cnb.cool）、Gitee（gitee.com）公开仓库的目录 / Release 附件 / 文件直链与 README 渲染，还有城通网盘（ctfile.com）分享链接解析。这些优先走 YunX 解析内核或官方公开接口，下载均不套 GitHub 镜像。\n\nGitee 说明：支持仓库根 / tree 目录逐层浏览（目录 JSON 走网页公开接口，绕开匿名 api/v5 403 限流）、单文件 raw 与 Release 附件下载（最新版 / 预发布徽章与分页）、README Markdown 渲染；在设置页配置 Gitee 私人令牌后会优先走官方 api/v5。Gitee 官方源码 zip 打包页有图形验证码，所以列表里不提供源码 zip 一键下载。\n\n城通网盘说明：支持 f / file / d / dir / l / list / s / share 分享链接，提取码可放在 ?p= 参数、?passcode= 参数或随文案的「访问密码：xxxx」一起粘贴。带密码分享触发官方安全校验时，手机会在本地自动计算官方 ALTCHA（PBKDF2）工作量证明，不经第三方服务器；支持文件夹逐层浏览、多选与整文件夹递归批量下载。城通直链有有效期，且免费通道速度由城通官方策略限制（部分链接官方限速约 30KB/s），签名链接限制同时连接数不超过 2，糯糯已自动把城通下载线程收敛到 2 以内。\n\n视频与图文：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号。这些走 YunX 引擎。抖音图文、快手图集与 TikTok 图片帖的结果页还支持「图文合成轮播视频」：按图片顺序每张停留 2.5 秒，用手机本地 MediaCodec 编码 H.264 + AAC 的 MP4，可自选是否混入作品原声，保存到 Download/糯糯/，不依赖 ffmpeg 或第三方服务器。\n\n通用网站（yt-dlp 引擎）：YouTube、X（推特）、TikTok、Instagram（首页支持平台区展示对应官方品牌图标）以及 yt-dlp 支持的上千个网站。不是上面认识的链接，糯糯会自动交给 yt-dlp。\n\n明确不支持：Telegram、磁力链接与 BT 种子下载仍不支持。粘贴 magnet: 种子链接或 t.me 链接时，软件会直接给出「暂不支持」的中文提示，不会硬塞进 yt-dlp 报一堆看不懂的错误。",
                 rules = listOf(
                     H("YunX", HighlightTone.PRIMARY),
                     H("Gitee（gitee.com）公开仓库", HighlightTone.TEAL),
@@ -475,7 +475,7 @@ fun HelpDialog(
             )
             SectionTitle("6. 常见问题与合规提醒")
             HighlightedText(
-                text = "解析失败：先检查链接有没有被截断、提取码对不对；网盘类检查账号是否登录；国外网站检查网络；再试试通用引擎。\n下载没速度：不同网盘对非会员限速明显，登录大号会员账号通常会好很多；也可以在设置里调大下载线程数。\n版权与合规：糯糯仅供个人学习与备份使用，请不要下载、转存或传播盗版、涉密或侵犯他人权益的内容，下载内容的版权归原权利人所有。",
+                text = "解析失败：先检查链接有没有被截断、提取码对不对；网盘类检查账号是否登录；国外网站检查网络；再试试通用引擎。\n下载没速度：不同网盘对非会员限速明显，登录大号会员账号通常会好很多；也可以在设置里调大下载线程数。线程档位只对内置分片下载器生效：迅雷固定 8 线程、城通最多 2 线程，磁力 / BT 与 Gopeed 引擎任务不跟随此档位，百度 P2P 使用独立并发设置，HLS 与不支持 Range 的地址退化为单连接；完整清单见设置页「各平台线程支持说明」。\n版权与合规：糯糯仅供个人学习与备份使用，请不要下载、转存或传播盗版、涉密或侵犯他人权益的内容，下载内容的版权归原权利人所有。",
                 rules = listOf(
                     H("先检查链接有没有被截断、提取码对不对", HighlightTone.PRIMARY),
                     H("检查账号是否登录", HighlightTone.BLUE),
@@ -890,7 +890,7 @@ fun AboutDialog(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
                 SectionTitle("功能与引擎架构一览")
                 HighlightedText(
-                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云等网盘底层移植自 YunX（云析）；另支持 GitHub、CNB（cnb.cool，公开仓库）、Gitee（gitee.com，公开仓库）目录 / 文件 / Release 附件 / README 解析，以及城通网盘（ctfile.com）分享目录浏览与直链下载。设置页提供 GitHub / CNB / Gitee / 城通令牌登录入口，更新弹窗更新内容支持 Markdown 渲染。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
+                    text = "· 网盘与代码仓库解析：夸克、UC、迅雷、百度、139 云盘、123 云盘、115 网盘、光鸭云盘、蓝奏云优享版、蓝奏云等网盘底层移植自 YunX（云析）；另支持 GitHub、CNB（cnb.cool，公开仓库）、Gitee（gitee.com，公开仓库）目录 / 文件 / Release 附件 / README 解析，以及城通网盘（ctfile.com）分享目录浏览与直链下载。设置页提供 GitHub / CNB / Gitee / 城通令牌登录入口，更新弹窗更新内容支持 Markdown 渲染。\n· 视频与图文解析：抖音、快手、小红书、微博、AcFun、哔哩哔哩、Pixiv、微信公众号走 YunX 专用解析器；YouTube、X、TikTok、Instagram 等上千个其他网站自动交给内置 yt-dlp（Python 3.13 + Chaquopy 运行，支持在线更新内核与 cookies.txt 导入）。\n· 特色工具：视频文案一键去 # 话题标签复制、网页链接解析成直链并生成二维码分享、批量链接解析、相册二维码识别、网页资源嗅探、字幕转 SRT 与封面下载。\n· 图文合成视频：抖音图文、快手图集、TikTok 图片帖可按图片顺序轮播，用手机本地 MediaCodec 编码 H.264 + AAC 的 MP4，可自选是否带作品原声，保存到 Download/糯糯/。\n· 下载与保存：内置分片下载器与 Gopeed 下载内核协同，支持断点续传、多任务并发、自定义线程与限速；设置页提供「各平台线程支持说明」完整清单；文件统一保存在 Download/糯糯/，支持软件内看图、直接调起外部应用打开和跳转所在目录。",
                     rules = listOf(
                         H("YunX（云析）", HighlightTone.PRIMARY),
                         H("原版界面源码", HighlightTone.TEAL),

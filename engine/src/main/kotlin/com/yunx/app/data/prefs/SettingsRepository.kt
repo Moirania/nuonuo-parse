@@ -53,6 +53,16 @@ class SettingsRepository(context: Context) {
         prefs.edit().putInt(PREF_KEY_DOWNLOAD_THREADS, value.coerceIn(1, MAX_DOWNLOAD_THREADS)).apply()
     }
 
+    /**
+     * 图文合成轮播视频时是否默认混入作品原声（抖音 / 快手 / TikTok 图文）。
+     * 默认开启；结果页的「带背景音乐」开关会读写同一个值，用户可随时切换。
+     */
+    var slideshowBgmEnabled: Boolean
+        get() = prefs.getBoolean("slideshow_bgm_enabled", true)
+        set(value) {
+            prefs.edit().putBoolean("slideshow_bgm_enabled", value).apply()
+        }
+
     /** 自定义下载保存目录（SAF tree Uri，content://...）；null/空 = 系统默认 Download 目录 */
     var downloadDirUri: String?
         get() = prefs.getString("download_dir_uri", null)

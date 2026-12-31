@@ -5,6 +5,8 @@
  */
 package io.github.moirania.nuonuoparse.ui.parse
 
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -62,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import com.yunx.app.R as EngineR
 import com.yunx.app.data.db.HistoryEntity
 import com.yunx.app.data.download.DownloadManagerHolder
+import com.yunx.app.data.download.SlideshowComposer
+import com.yunx.app.data.prefs.SettingsRepository
 import com.yunx.app.data.network.CnbLinkParser
 import com.yunx.app.data.network.ShareLinkParser
 import com.yunx.app.data.network.GiteeLinkParser
@@ -1193,6 +1197,55 @@ private fun VideoContent(
     val videos = result.medias.filter { it.kind == VideoMediaKind.VIDEO }
     val images = result.medias.filter { it.kind == VideoMediaKind.IMAGE }
     val audios = result.medias.filter { it.kind == VideoMediaKind.AUDIO }
+    val settings = remember { SettingsRepository(context) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val scope = rememberCoroutineScope()
+    var slideshowBgm by remember { mutableStateOf(settings.slideshowBgmEnabled) }
+    var slideshowState by remember { mutableStateOf<SlideshowUiState?>(null) }
+    var slideshowJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val slideshowSupported = images.isNotEmpty() &&
+        (result.platform == VideoPlatform.DOUYIN || result.platform == VideoPlatform.KUAISHOU)
+
+    fun startSlideshow() {
+        if (slideshowState != null) return
+        slideshowState = SlideshowUiState("准备中…", 0f)
+        slideshowJob = scope.launch {
+            val request = SlideshowComposer.Request(
+                title = result.title,
+                images = images.map { it.url },
+                imageHeaders = images.firstOrNull()?.headers ?: emptyMap(),
+                musicUrl = result.musicUrl,
+                musicHeaders = result.musicHeaders,
+                includeMusic = slideshowBgm && result.musicUrl.isNotBlank(),
+            )
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) {
+                    SlideshowComposer.composeAndSave(context, request) { progress ->
+                        mainHandler.post {
+                            if (slideshowState != null) {
+                                slideshowState = SlideshowUiState(progress.stage, progress.fraction)
+                            }
+                        }
+                    }
+                }
+            }
+            slideshowState = null
+            slideshowJob = null
+            outcome.fold(
+                onSuccess = { r ->
+                    val extra = r.message.takeIf { it.isNotBlank() }?.let { "（$it）" } ?: ""
+                    Toast.makeText(context, "已保存到 Download/糯糯/：${r.fileName}$extra", Toast.LENGTH_LONG).show()
+                },
+                onFailure = { e ->
+                    if (e is kotlinx.coroutines.CancellationException) {
+                        Toast.makeText(context, "已取消合成", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "合成失败：${e.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+                    }
+                },
+            )
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -1381,6 +1434,22 @@ private fun VideoContent(
                 }
             }
 
+            if (slideshowSupported) {
+                item {
+                    SlideshowCard(
+                        imageCount = images.size,
+                        bgmAvailable = result.musicUrl.isNotBlank(),
+                        bgmEnabled = slideshowBgm,
+                        onBgmChange = {
+                            slideshowBgm = it
+                            settings.slideshowBgmEnabled = it
+                        },
+                        busy = slideshowState != null,
+                        onStart = { startSlideshow() },
+                    )
+                }
+            }
+
             if (videos.isNotEmpty()) {
                 item { SmallTitle(text = "视频（${videos.size}）") }
                 item {
@@ -1445,6 +1514,124 @@ private fun VideoContent(
             onDismiss = { showLinksShare = false },
             onDownloadMedia = { viewModel.downloadVideoMedia(it) },
         )
+    }
+    SlideshowProgressDialog(
+        state = slideshowState,
+        onCancel = {
+            slideshowJob?.cancel()
+            slideshowJob = null
+            slideshowState = null
+        },
+    )
+}
+
+private data class SlideshowUiState(val message: String, val fraction: Float)
+
+@Composable
+private fun SlideshowCard(
+    imageCount: Int,
+    bgmAvailable: Boolean,
+    bgmEnabled: Boolean,
+    onBgmChange: (Boolean) -> Unit,
+    busy: Boolean,
+    onStart: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Text(
+            text = "图文合成轮播视频",
+            style = MiuixTheme.textStyles.title4,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "按图片顺序每张停留 2.5 秒，用手机本地 MediaCodec 编码 H.264 + AAC 的 MP4，保存到 Download/糯糯/。共 $imageCount 张图片。",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = !busy && bgmAvailable) { onBgmChange(!bgmEnabled) }
+                .padding(vertical = 4.dp),
+        ) {
+            Checkbox(
+                state = ToggleableState(bgmEnabled && bgmAvailable),
+                onClick = { if (!busy && bgmAvailable) onBgmChange(!bgmEnabled) },
+            )
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "带背景音乐（作品原声）",
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (bgmAvailable) MiuixTheme.colorScheme.onSurface
+                    else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = if (bgmAvailable) {
+                        "关闭后生成无声视频；开启后混入作品原声，原声不足视频时长会循环播放"
+                    } else {
+                        "没有解析到作品原声，只能生成无声视频"
+                    },
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onStart,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColorsPrimary(),
+        ) {
+            Text(if (busy) "正在合成…" else "合成并保存视频", style = MiuixTheme.textStyles.button)
+        }
+    }
+}
+
+@Composable
+private fun SlideshowProgressDialog(
+    state: SlideshowUiState?,
+    onCancel: () -> Unit,
+) {
+    OverlayDialog(
+        show = state != null,
+        title = "正在合成图文视频",
+        summary = state?.message ?: "",
+        onDismissRequest = null,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator()
+            Text(
+                text = state?.message.orEmpty(),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "进度 ${((state?.fraction ?: 0f) * 100).toInt().coerceIn(0, 100)}%",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            TextButton(
+                text = "取消合成",
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -1793,11 +1980,57 @@ private fun GenericVideoContent(
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
     val appPrefs = remember { AppPrefs(context) }
+    val settings = remember { SettingsRepository(context) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var busyUrl by remember { mutableStateOf<String?>(null) }
     var showFormatShare by remember { mutableStateOf(false) }
     var expandDesc by remember { mutableStateOf(false) }
     var extraSaving by remember { mutableStateOf(false) }
     var showKernelDialog by remember { mutableStateOf(false) }
+    var slideshowBgm by remember { mutableStateOf(settings.slideshowBgmEnabled) }
+    var slideshowState by remember { mutableStateOf<SlideshowUiState?>(null) }
+    var slideshowJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    fun startSlideshow() {
+        if (slideshowState != null || info.images.isEmpty()) return
+        slideshowState = SlideshowUiState("准备中…", 0f)
+        slideshowJob = scope.launch {
+            val request = SlideshowComposer.Request(
+                title = info.title,
+                images = info.images,
+                imageHeaders = info.imageHeaders,
+                musicUrl = info.musicUrl,
+                musicHeaders = info.musicHeaders,
+                includeMusic = slideshowBgm && info.musicUrl.isNotBlank(),
+            )
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) {
+                    SlideshowComposer.composeAndSave(context, request) { progress ->
+                        mainHandler.post {
+                            if (slideshowState != null) {
+                                slideshowState = SlideshowUiState(progress.stage, progress.fraction)
+                            }
+                        }
+                    }
+                }
+            }
+            slideshowState = null
+            slideshowJob = null
+            outcome.fold(
+                onSuccess = { r ->
+                    val extra = r.message.takeIf { it.isNotBlank() }?.let { "（$it）" } ?: ""
+                    Toast.makeText(context, "已保存到 Download/糯糯/：${r.fileName}$extra", Toast.LENGTH_LONG).show()
+                },
+                onFailure = { e ->
+                    if (e is kotlinx.coroutines.CancellationException) {
+                        Toast.makeText(context, "已取消合成", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "合成失败：${e.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+                    }
+                },
+            )
+        }
+    }
 
     fun codecRank(fmt: YtDlpFormat): Int = if (!appPrefs.preferH264) 0 else if (fmt.vcodec.startsWith("avc1") || fmt.ext == "mp4") 1 else 0
     val combined = DirectLinkHelper.sortFormatsByPreference(
@@ -2009,6 +2242,23 @@ private fun GenericVideoContent(
                 }
             }
 
+            if (info.images.isNotEmpty()) {
+                item { SmallTitle(text = "图文（${info.images.size} 张）") }
+                item {
+                    SlideshowCard(
+                        imageCount = info.images.size,
+                        bgmAvailable = info.musicUrl.isNotBlank(),
+                        bgmEnabled = slideshowBgm,
+                        onBgmChange = {
+                            slideshowBgm = it
+                            settings.slideshowBgmEnabled = it
+                        },
+                        busy = slideshowState != null,
+                        onStart = { startSlideshow() },
+                    )
+                }
+            }
+
             if (combined.isNotEmpty()) {
                 item { SmallTitle(text = "视频（自带音轨）") }
                 item {
@@ -2146,7 +2396,7 @@ private fun GenericVideoContent(
                 }
             }
 
-            if (info.formats.isEmpty()) {
+            if (info.formats.isEmpty() && info.images.isEmpty()) {
                 item {
                     Card(
                         modifier = Modifier
@@ -2191,6 +2441,14 @@ private fun GenericVideoContent(
             },
         )
     }
+    SlideshowProgressDialog(
+        state = slideshowState,
+        onCancel = {
+            slideshowJob?.cancel()
+            slideshowJob = null
+            slideshowState = null
+        },
+    )
 }
 
 @Composable

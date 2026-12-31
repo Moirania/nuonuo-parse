@@ -59,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yunx.app.data.prefs.SettingsRepository
+import com.yunx.app.data.download.DownloadThreadSupport
 import com.yunx.app.data.network.PlatformTokenStore
 import io.github.moirania.nuonuoparse.ui.components.platformLogoColorFilter
 import io.github.moirania.nuonuoparse.BuildConfig
@@ -158,6 +159,7 @@ fun SettingsScreen(
     val batchFolder = remember(revision) { settings.batchDownloadFolderEnabled }
     val maxConcurrent = remember(revision) { settings.maxConcurrentDownloads }
     val downloadThreads = remember(revision) { settings.downloadThreads }
+    val slideshowBgm = remember(revision) { settings.slideshowBgmEnabled }
     val keepDownloadWhenLocked = remember(revision) { settings.keepDownloadWhenLocked }
     val notificationShowSpeed = remember(revision) { settings.notificationShowSpeed }
     val retryCount = remember(revision) { settings.downloadRetryCount }
@@ -174,6 +176,7 @@ fun SettingsScreen(
     var showFontDialog by remember { mutableStateOf(false) }
     var showConcurrencyDialog by remember { mutableStateOf(false) }
     var showThreadsDialog by remember { mutableStateOf(false) }
+    var showThreadSupportDialog by remember { mutableStateOf(false) }
     var showRetryDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -515,6 +518,20 @@ fun SettingsScreen(
                         onClick = { showThreadsDialog = true },
                     )
                     ArrowPreference(
+                        title = "各平台线程支持说明",
+                        summary = "哪些平台支持多线程、哪些有限制或不支持（点开查看详情）",
+                        onClick = { showThreadSupportDialog = true },
+                    )
+                    SwitchPreference(
+                        checked = slideshowBgm,
+                        onCheckedChange = {
+                            settings.slideshowBgmEnabled = it
+                            revision++
+                        },
+                        title = "图文合成视频带背景音乐",
+                        summary = "抖音 / 快手 / TikTok 图文合成轮播视频时混入作品原声；结果页也能临时切换",
+                    )
+                    ArrowPreference(
                         title = "下载限速",
                         summary = speedLimitLabel,
                         onClick = { showSpeedDialog = true },
@@ -692,6 +709,7 @@ fun SettingsScreen(
         onDismiss = { showSpeedDialog = false },
     )
 
+    ThreadSupportDialog(show = showThreadSupportDialog, onDismiss = { showThreadSupportDialog = false })
     HelpDialog(show = showHelp, onDismiss = { showHelp = false })
     CookieManageDialog(show = showCookieDialog, onDismiss = { showCookieDialog = false })
     KernelUpdateDialog(show = showKernelDialog, onDismiss = { showKernelDialog = false })
@@ -724,6 +742,32 @@ fun SettingsScreen(
     DonationDialog(show = showDonation, onDismiss = { showDonation = false })
     LicensesDialog(show = showLicenses, onDismiss = { showLicenses = false })
     AboutDialog(show = showAbout, onDismiss = { showAbout = false })
+}
+
+@Composable
+private fun ThreadSupportDialog(show: Boolean, onDismiss: () -> Unit) {
+    OverlayDialog(
+        show = show,
+        title = "各平台线程支持说明",
+        summary = "下载线程档位只对内置分片下载器生效，各平台限制不同",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = DownloadThreadSupport.DETAIL,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            )
+            TextButton(
+                text = "知道了",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 @Composable

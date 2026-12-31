@@ -5,6 +5,7 @@
 import importlib
 import json
 import os
+import re
 import sys
 
 _ACTIVE_CORE_DIR = ''
@@ -258,6 +259,108 @@ def _shape(info):
     }
 
 
+def _first_url(node):
+    if not node:
+        return ''
+    if isinstance(node, str):
+        return node if node.startswith('http') else ''
+    if isinstance(node, dict):
+        for key in ('url_list', 'urlList', 'urls'):
+            arr = node.get(key)
+            if isinstance(arr, list):
+                for item in arr:
+                    if isinstance(item, str) and item.startswith('http'):
+                        return item
+        for key in ('url', 'src', 'playUrl', 'play_url'):
+            value = node.get(key)
+            if isinstance(value, str) and value.startswith('http'):
+                return value
+    return ''
+
+
+def _tiktok_photo(url, ydl, info):
+    """TikTok 图片帖：yt-dlp 只把音乐当音频格式返回，这里额外取图片清单与作品原声。"""
+    if 'tiktok.com' not in (url or '').lower():
+        return None
+    try:
+        video_id = str((info or {}).get('id') or '')
+        if not video_id:
+            match = re.search(r'/(?:video|photo)/(\d+)', url)
+            if match:
+                video_id = match.group(1)
+        if not video_id:
+            return None
+        webpage_url = (info or {}).get('webpage_url') or ''
+        if '/video/' not in webpage_url and '/photo/' not in webpage_url:
+            webpage_url = 'https://www.tiktok.com/@_/video/%s' % video_id
+        try:
+            from yt_dlp.extractor.tiktok import TikTokIE
+            ie = ydl.get_info_extractor('TikTok') if hasattr(ydl, 'get_info_extractor') else None
+            if ie is None:
+                ie = TikTokIE(ydl)
+        except Exception:
+            return None
+        data, status = ie._extract_web_data_and_status(webpage_url, video_id, fatal=False)
+        if not data:
+            return None
+        post = data.get('image_post_info') or data.get('imagePostInfo') or {}
+        raw_images = post.get('images') or post.get('imageList') or data.get('images') or []
+        images = []
+        for item in raw_images:
+            if isinstance(item, str):
+                u = item
+            else:
+                u = (_first_url(item.get('display_image'))
+                     or _first_url(item.get('displayImage'))
+                     or _first_url(item.get('owner_watermark_image'))
+                     or _first_url(item.get('ownerWatermarkImage'))
+                     or _first_url(item.get('thumbnail'))
+                     or _first_url(item.get('image_url')))
+            if u and u not in images:
+                images.append(u)
+        if not images:
+            return None
+        music = data.get('music') or {}
+        music_url = ''
+        if isinstance(music, dict):
+            pu = music.get('playUrl') or music.get('play_url')
+            if isinstance(pu, str):
+                music_url = pu if pu.startswith('http') else ''
+            else:
+                music_url = _first_url(pu) or _first_url(music.get('playAddr')) or _first_url(music.get('play_addr'))
+        headers = _headers(info or {})
+        headers.setdefault('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+        headers.setdefault('Referer', 'https://www.tiktok.com/')
+        author = data.get('author') or data.get('authorInfo') or {}
+        return {
+            'images': images,
+            'musicUrl': music_url,
+            'imageHeaders': headers,
+            'musicHeaders': headers,
+            'title': data.get('desc') or '',
+            'uploader': author.get('nickname') or author.get('uniqueId') or '',
+            'webpageUrl': webpage_url,
+        }
+    except Exception:
+        return None
+
+
+def _looks_like_photo(url, info):
+    if '/photo/' in (url or '').lower():
+        return True
+    if not info:
+        return True
+    try:
+        if int(info.get('duration') or 0) <= 0:
+            return True
+    except Exception:
+        pass
+    formats = info.get('formats') or []
+    has_video = any(
+        (f.get('vcodec') not in (None, '', 'none')) for f in formats if isinstance(f, dict))
+    return not has_video
+
+
 def extract(url, cookie='', cookie_file='', core_dir=''):
     """解析单个链接，返回 JSON 字符串。"""
     configure_core(core_dir)
@@ -290,11 +393,36 @@ def extract(url, cookie='', cookie_file='', core_dir=''):
 
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=False)
-            info = ydl.sanitize_info(info)
-        if not isinstance(info, dict):
-            return json.dumps({'ok': False, 'error': '解析结果为空'}, ensure_ascii=False)
-        return json.dumps(_shape(info), ensure_ascii=False)
+            info = None
+            failure = None
+            try:
+                info = ydl.extract_info(url, download=False)
+                info = ydl.sanitize_info(info)
+            except Exception as exc:  # noqa: BLE001
+                failure = exc
+            photo = None
+            if 'tiktok.com' in (url or '').lower() and (info is None or _looks_like_photo(url, info)):
+                photo = _tiktok_photo(url, ydl, info or {})
+            if info is None and photo is None:
+                raise failure or RuntimeError('解析结果为空')
+            if not isinstance(info, dict):
+                info = {}
+            if photo:
+                if not info.get('title'):
+                    info['title'] = photo.get('title') or ''
+                if not info.get('uploader'):
+                    info['uploader'] = photo.get('uploader') or ''
+                if not info.get('webpageUrl'):
+                    info['webpageUrl'] = photo.get('webpageUrl') or url
+                if not info.get('site'):
+                    info['site'] = 'TikTok'
+                shaped = _shape(info)
+                shaped['images'] = photo['images']
+                shaped['imageHeaders'] = photo['imageHeaders']
+                shaped['musicUrl'] = photo['musicUrl']
+                shaped['musicHeaders'] = photo['musicHeaders']
+                return json.dumps(shaped, ensure_ascii=False)
+            return json.dumps(_shape(info), ensure_ascii=False)
     except Exception as exc:  # noqa: BLE001
         message = str(exc).strip() or exc.__class__.__name__
         if message.startswith('ERROR: '):

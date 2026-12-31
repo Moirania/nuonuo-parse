@@ -166,7 +166,9 @@ object DouyinParser : VideoParser {
             text = title,
             timestampSeconds = data.optLongAny("create_time", "createTime"),
             url = link.url,
-            medias = medias
+            medias = medias,
+            musicUrl = musicUrlOf(data.optObjectAny("music")),
+            musicHeaders = mediaHeaders
         )
     }
 
@@ -235,7 +237,9 @@ object DouyinParser : VideoParser {
         /** 与 [images] 一一对应的**动图资源**（Live Photo 的短视频）；没有动图时是等长的空串 */
         val motions: List<String> = emptyList(),
         /** 详情接口里的文案原文（`desc`）；页面没给时为空，上层退回 [title] */
-        val text: String = ""
+        val text: String = "",
+        /** 作品原声/背景音乐直链（`music.play_url.url_list[0]` / `music.playUrl.urlList[0]`） */
+        val musicUrl: String = ""
     )
 
     /**
@@ -290,7 +294,8 @@ object DouyinParser : VideoParser {
             video = video,
             cover = obj.optString("cover").takeIf { it != "null" }.orEmpty(),
             motions = motions,
-            text = obj.optString("desc").takeIf { it != "null" }.orEmpty()
+            text = obj.optString("desc").takeIf { it != "null" }.orEmpty(),
+            musicUrl = obj.optString("music").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
         )
     }
 
@@ -342,7 +347,9 @@ object DouyinParser : VideoParser {
             // 文案原文（完整 desc）：页面没给 desc 时退回标题（标题也是从同一份详情取的，只是可能被截过）
             text = payload.text.ifBlank { payload.title },
             url = link.url,
-            medias = medias
+            medias = medias,
+            musicUrl = payload.musicUrl,
+            musicHeaders = if (payload.musicUrl.isNotBlank()) mediaHeaders else emptyMap()
         )
     }
 
@@ -667,6 +674,21 @@ object DouyinParser : VideoParser {
       if (motions[m]) motionCount++;
     }
 
+    // 作品原声 / 背景音乐：抖音详情里 music.play_url（snake_case）或 music.playUrl（camelCase）
+    var music = '';
+    var musicNode = d && d.music;
+    if (musicNode) {
+      var pu = musicNode.play_url || musicNode.playUrl || musicNode.play_addr || musicNode.playAddr || null;
+      if (typeof pu === 'string') music = pu;
+      else if (pu) {
+        music = firstUrl(pu) || '';
+        if (!music && pu.url_list && pu.url_list.length) music = String(pu.url_list[0] || '');
+        if (!music && pu.urlList && pu.urlList.length) music = String(pu.urlList[0] || '');
+        if (!music && pu.src) music = String(pu.src || '');
+      }
+      if (!music && musicNode.url) music = String(musicNode.url || '');
+    }
+
     return {
       title: title,
       // 文案原文：title 可能退到 document.title（只是「<文案> - 抖音」剥尾巴的近似值），
@@ -678,6 +700,7 @@ object DouyinParser : VideoParser {
       video: video,
       images: images,
       motions: motions,
+      music: music,
       src: src,
       motionCount: motionCount,
       // 诊断字段：没取到动图时靠它们定位（数据源、SSR 状态、图片项与 video 节点的字段名）
@@ -825,6 +848,18 @@ object DouyinParser : VideoParser {
         headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
     /** 媒体直链请求头：参考实现只带 iOS UA + Referer（不含 Cookie，直链是 CDN 静态文件） */
+    /** 从抖音详情里取作品原声直链；兼容 snake_case / camelCase 与字符串形态 */
+    private fun musicUrlOf(node: JSONObject?): String {
+        node ?: return ""
+        val direct = node.optString("playUrl", "").takeIf { it.startsWith("http") }
+            ?: node.optString("play_url", "").takeIf { it.startsWith("http") }
+        if (!direct.isNullOrBlank()) return direct
+        firstUrl(node.optObjectAny("play_url", "playUrl"))?.let { return it }
+        firstUrl(node.optObjectAny("play_addr", "playAddr"))?.let { return it }
+        firstUrl(node)?.let { return it }
+        return ""
+    }
+
     private fun buildMediaHeaders(referer: String): Map<String, String> = mapOf(
         "User-Agent" to VideoHttp.UA_IPHONE,
         "Referer" to referer

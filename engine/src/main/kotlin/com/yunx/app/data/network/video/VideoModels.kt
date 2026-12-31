@@ -90,6 +90,16 @@ data class VideoParseResult(
     val url: String = "",
     val medias: List<VideoMedia> = emptyList(),
     /**
+     * 作品原声 / 背景音乐直链（抖音图文、快手图集、TikTok 图片帖）。
+     *
+     * 非空表示结果页可以「图文合成轮播视频」：按图片顺序轮播，用手机本地 MediaCodec
+     * 编码成 H.264 + AAC 的 MP4 时，把这条音轨混进视频里（用户也可以选择不带音乐）。
+     * 空 = 平台没有给出原声，只能生成无声视频。
+     */
+    val musicUrl: String = "",
+    /** 作品原声直链的请求头（平台 CDN 校验 Referer/UA，缺了会 403） */
+    val musicHeaders: Map<String, String> = emptyMap(),
+    /**
      * 非致命提示：解析成功、但部分内容降级了（如小红书去水印原图不可用、已回退到平台地址）。
      *
      * 空串 = 一切正常。界面据此**弹一次**提示即可，不要去改 [medias] 里已有的地址 ——

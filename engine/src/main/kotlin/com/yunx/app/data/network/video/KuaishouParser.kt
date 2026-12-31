@@ -95,6 +95,7 @@ object KuaishouParser : VideoParser {
         val videoUrl = firstUrl(photo.optJSONArray("mainMvUrls"))
         val coverUrl = firstUrl(photo.optJSONArray("coverUrls")).orEmpty()
         val imageUrls = atlasImageUrls(photo.optJSONObject("ext_params")?.optJSONObject("atlas"))
+        val musicUrl = musicUrlOf(photo)
 
         val medias = mutableListOf<VideoMedia>()
         if (videoUrl != null) {
@@ -127,7 +128,9 @@ object KuaishouParser : VideoParser {
             text = title,
             timestampSeconds = photo.optLong("timestamp", 0L) / 1000,
             url = link.url,
-            medias = medias
+            medias = medias,
+            musicUrl = musicUrl,
+            musicHeaders = if (musicUrl.isNotBlank()) headers else emptyMap()
         )
     }
 
@@ -173,6 +176,64 @@ object KuaishouParser : VideoParser {
             .map { routes.optString(it) }
             .filter { it.isNotBlank() }
             .map { route -> "https://$cdn/$route" }
+    }
+
+    /**
+     * 作品原声 / 背景音乐直链。
+     *
+     * 快手不同版本的作品数据把音频放在不同字段里：
+     * - 创作者原声：`photo.soundTrack.audioUrls[].url`；
+     * - 引用音乐库：`photo.music.audioUrls[].url`（或 `photo.music.url`）；
+     * - 老版图集内嵌音频：`photo.ext_params.atlas.music` 相对路径 + `atlas.musicCdnList[].cdn`。
+     * 按上述顺序取第一条可用的 https 地址，取不到返回空串（结果页仍可合成无声视频）。
+     */
+    private fun musicUrlOf(photo: JSONObject): String {
+        firstAudioUrl(photo.optJSONObject("soundTrack"))?.let { return it }
+        firstAudioUrl(photo.optJSONObject("music"))?.let { return it }
+        val atlas = photo.optJSONObject("ext_params")?.optJSONObject("atlas")
+        if (atlas != null) {
+            val music = atlas.opt("music")
+            val raw = when (music) {
+                is String -> music
+                is JSONObject -> jsonString(music, "url").ifBlank { firstAudioUrl(music).orEmpty() }
+                else -> ""
+            }.trim()
+            if (raw.startsWith("http://") || raw.startsWith("https://")) return VideoHttp.secureUrl(raw)
+            if (raw.isNotBlank()) {
+                val cdnList = atlas.optJSONArray("musicCdnList")
+                val cdn = cdnList?.optJSONObject(0)?.let { jsonString(it, "cdn") }.orEmpty()
+                if (cdn.isNotBlank()) return VideoHttp.secureUrl("https://$cdn/${raw.trimStart('/')}")
+            }
+        }
+        // 少数接口把音频直链直接挂在 photo 上
+        return firstAudioUrl(photo) ?: ""
+    }
+
+    /** 从音频节点里取第一条可用直链（兼容 audioUrls/urlList 数组与字符串） */
+    private fun firstAudioUrl(node: JSONObject?): String? {
+        node ?: return null
+        for (key in listOf("audioUrls", "urlList", "url_list", "urls", "playUrls")) {
+            val arr = node.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                val item = arr.opt(i)
+                val url = when (item) {
+                    is String -> item
+                    is JSONObject -> jsonString(item, "url").ifBlank { jsonString(item, "playUrl") }
+                    else -> ""
+                }.trim()
+                if (url.isNotBlank()) return VideoHttp.secureUrl(url)
+            }
+        }
+        for (key in listOf("url", "audioUrl", "playUrl", "play_url")) {
+            val value = node.opt(key) ?: continue
+            val url = when (value) {
+                is String -> value
+                is JSONObject -> jsonString(value, "url")
+                else -> ""
+            }.trim()
+            if (url.isNotBlank()) return VideoHttp.secureUrl(url)
+        }
+        return null
     }
 
     /** 从 CdnUrl 数组里取第一条有 url 的（参考实现随机取一条，这里固定第一条） */

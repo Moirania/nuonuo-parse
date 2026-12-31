@@ -417,4 +417,32 @@ class AppSmokeTest {
         assertEquals(entries.size, entries.toSet().size)
         assertEquals(10, io.github.moirania.nuonuoparse.ui.theme.ThemePresets.size)
     }
+
+    @Test
+    fun settingsThreadSupportDialogAndSlideshowBgmSwitchWork() {
+        composeRule.setContent { AppRoot() }
+        composeRule.waitForIdle()
+        clickText("我知道了")
+        clickText("设置")
+
+        scrollTo("各平台线程支持说明")
+        clickText("各平台线程支持说明")
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodes(hasText("迅雷网盘：固定 8 线程", substring = true))
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodes(hasText("城通网盘", substring = true))
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        clickText("知道了")
+
+        val settings = SettingsRepository(ApplicationProvider.getApplicationContext())
+        val before = settings.slideshowBgmEnabled
+        scrollTo("图文合成视频带背景音乐")
+        clickText("图文合成视频带背景音乐")
+        assertEquals(!before, settings.slideshowBgmEnabled)
+        settings.slideshowBgmEnabled = before
+    }
 }
